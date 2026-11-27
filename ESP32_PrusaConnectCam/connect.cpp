@@ -757,7 +757,8 @@ static void Connect_CertDiagnosticCheckSignature(const mbedtls_x509_crt *i_child
   if (md_info != NULL) {
     ret = mbedtls_md(md_info, i_child->tbs.p, i_child->tbs.len, hash);
     if (0 == ret) {
-      ret = mbedtls_pk_verify_ext(i_child->MBEDTLS_PRIVATE(sig_pk), i_child->MBEDTLS_PRIVATE(sig_opts), &i_parent->pk, i_child->MBEDTLS_PRIVATE(sig_md),
+      /* mbedTLS 4.x: without options (sig_opts), RSA-PSS accepts any salt length */
+      ret = mbedtls_pk_verify_ext(i_child->MBEDTLS_PRIVATE(sig_pk), &i_parent->pk, i_child->MBEDTLS_PRIVATE(sig_md),
                                   hash, mbedtls_md_get_size(md_info), i_child->MBEDTLS_PRIVATE(sig).p, i_child->MBEDTLS_PRIVATE(sig).len);
     }
   }
