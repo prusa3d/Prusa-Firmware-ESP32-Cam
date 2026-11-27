@@ -186,6 +186,38 @@ void System_Main() {
 }
 
 /**
+   @brief Reader of the json from OTA server for deserializeJson().
+          WiFiClientSecure::readBytes() ends when the next TLS data are not received yet (JSON error IncompleteInput),
+          this reader waits for the data until OTA_RESPONSE_TIMEOUT from the start of the response
+*/
+struct OtaJsonReader {
+  WiFiClientSecure &client;         ///< connection to OTA server
+  unsigned long ResponseStartTime;  ///< start of the response [ms]
+
+  int read() {
+    while (client.available() <= 0) {
+      if ((false == client.connected()) || ((millis() - ResponseStartTime) > OTA_RESPONSE_TIMEOUT)) {
+        return -1;
+      }
+      delay(1);
+    }
+    return client.read();
+  }
+
+  size_t readBytes(char *buffer, size_t length) {
+    size_t i = 0;
+    for (; i < length; i++) {
+      int c = read();
+      if (c < 0) {
+        break;
+      }
+      buffer[i] = (char)c;
+    }
+    return i;
+  }
+};
+
+/**
    @brief Function for check FW version on the WEB server
 
     https://docs.github.com/en/rest/releases/releases?apiVersion=2022-11-28
@@ -233,35 +265,21 @@ void System_CheckNewVersion() {
         }
       }
 
-      /* wait for data, and read it */
-      delay(350);
-      String Data = "";
-      while (client.connected()) {
-        if ((millis() - ResponseStartTime) > OTA_RESPONSE_TIMEOUT) {
-          SystemLog.AddEvent(LogLevel_Warning, F("Timeout for response data from OTA server!"));
-          break;
-        }
-        while (client.available()) {
-          Data += (char)client.read();
-        }
-        delay(1);
-      }
-      /* data received before the server closed the connection */
-      while (client.available()) {
-        Data += (char)client.read();
-      }
+      /* json analyzed directly from the stream, only the keys used below. The whole response has tens of kB (v1.1.3: 35 kB), in the String it took the internal RAM */
+      JsonDocument filter(&SystemJsonAllocator);
+      filter["tag_name"] = true;
+      filter["assets"][0]["name"] = true;
+      filter["assets"][0]["browser_download_url"] = true;
 
-      SystemLog.AddEvent(LogLevel_Verbose, Data);
-      client.stop();
-
-      /* json analyzed */
       JsonDocument jsonDoc(&SystemJsonAllocator);
-      DeserializationError error = deserializeJson(jsonDoc, Data);
+      OtaJsonReader reader{ client, ResponseStartTime };
+      DeserializationError error = deserializeJson(jsonDoc, reader, DeserializationOption::Filter(filter));
+      client.stop();
 
       if (error) {
         FirmwareUpdate.CheckNewVersionFwStatus = F("Failed to parse JSON from OTA server!");
         SystemLog.AddEvent(LogLevel_Warning, FirmwareUpdate.CheckNewVersionFwStatus);
-        SystemLog.AddEvent(LogLevel_Warning, Data);
+        SystemLog.AddEvent(LogLevel_Warning, "JSON error: " + String(error.c_str()));
 
       } else {
         const char *firmwareVersion = jsonDoc["tag_name"];
