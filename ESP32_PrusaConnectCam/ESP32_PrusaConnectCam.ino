@@ -15,6 +15,9 @@
    - arduino-esp32     - LGPL 2.1 - 4.0.0   -https://github.com/espressif/arduino-esp32
    - DHTnew            - MIT      - 0.5.5   - https://github.com/RobTillaart/DHTNew
 
+   Library included in the sketch, it is not installed in the arduino IDE:
+   - nanopb            - zlib     - 0.4.9.3 - https://github.com/nanopb/nanopb runtime in src/nanopb, unchanged files from the tag nanopb-0.4.9.3
+
    Arduino IDE configuration for the MCU are stored in the module_XXX.h file.
 
    When flashing the firmware to a new, empty ESP32-CAM device for the first time, it is necessary to use the 'Erase' function.

@@ -130,7 +130,7 @@ $ARDUINO_CLI core update-index
 $ARDUINO_CLI core install esp32:esp32@4.0.0
 $ARDUINO_CLI lib update-index
 # --no-deps: the dependencies would install the newest AsyncTCP
-$ARDUINO_CLI lib install --no-deps "ArduinoJson@7.4.3" "ArduinoUniqueID@1.3.0" "Async TCP@3.6.1" "ESP Async WebServer@3.12.1" "DHTNEW@0.5.5"
+$ARDUINO_CLI lib install --no-deps "ArduinoJson@7.4.3" "ArduinoUniqueID@1.3.0" "Async TCP@3.6.1" "ESP Async WebServer@3.12.1" "DHTNEW@0.5.5" "WebSockets@2.7.2"
 $ARDUINO_CLI core list
 $ARDUINO_CLI lib list
 
