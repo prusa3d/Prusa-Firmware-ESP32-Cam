@@ -67,15 +67,6 @@ void Server_InitWebServer() {
     });
   });
 
-  /* route to jquery */
-  server.on("/jquery-3.7.0.min.js", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get jquery-3.7.0.min.js"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "application/javascript", jquery_3_7_0_js);
-  });
-
   Server_InitWebServer_JsonData();
   Server_InitWebServer_WebPages();
   Server_InitWebServer_Icons();
@@ -332,42 +323,6 @@ void Server_InitWebServer_Icons() {
     Server_handleCacheRequest(request, "image/svg+xml", github_icon_svg);
   });
 
-  /* route to light on icon */
-  server.on("/light-on-icon.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get light-icon.svg"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "image/svg+xml", light_icon_on_svg);
-  });
-
-  /* route to light off icon */
-  server.on("/light-off-icon.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get light-icon.svg"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "image/svg+xml", light_icon_off_svg);
-  });
-
-  /* route to refresh icon */
-  server.on("/refresh-icon.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get refresh-icon.svg"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "image/svg+xml", refresh_icon_svg);
-  });
-
-  /* route to reboot icon */
-  server.on("/reboot-icon.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get reboot-icon.svg"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "image/svg+xml", reboot_icon_svg);
-  });
-
   /* route to wifi icon */
   server.on("/wifi-icon-1.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get wifi-icon-1.svg"));
@@ -411,24 +366,6 @@ void Server_InitWebServer_Icons() {
       return;
 
     Server_handleCacheRequest(request, "image/svg+xml", wifi_icon_0_svg);
-  });
-
-  /* route to eye icon */
-  server.on("/eye.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get eye.svg"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "image/svg+xml", eye_svg);
-  });
-
-  /* route to eye-slash icon */
-  server.on("/eye-slash.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
-    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get eye-slash.svg"));
-    if (Server_CheckBasicAuth(request) == false)
-      return;
-
-    Server_handleCacheRequest(request, "image/svg+xml", eye_slash_svg);
   });
 
   /* route to favicon */

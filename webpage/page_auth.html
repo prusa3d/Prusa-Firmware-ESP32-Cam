@@ -1,21 +1,10 @@
-<style>@import url("styles.css?v=1.0.0");</style>
-<script src="jquery-3.7.0.min.js"></script>
-<body>
 	<center>
-		<table>
+		<table id="auth_tb">
 			<tr><td class=pa3>Set web authentication</td><td></td></tr>
-			<tr><td class=pa1 align="right">WEB authentication </td><td><label class="switch"><input type="checkbox" name="basicauth_enable" id="authid" onchange="changeValue(this.checked, 'basicauth_cfg?basicauth_enable=', 'auth')"><span class="checkbox_slider round"></span></label></label> <span class=pa1 id="status_auth"></span></td></tr>
-			<tr><td class=pa1 align="right">Username </td><td><input type="text" name="auth_username" id="auth_username"></td></tr>
-			<tr><td class=pa1 align="right">Password </td><td><input type="password" name="auth_password" id="auth_password"><span class="toggle-password" onclick="togglePasswordVisibility()"><img id="eye-icon" src="eye.svg" alt="Show Password"></span></td></tr>
-			<tr><td class=pa1 align="right">Confirm Password </td><td><input type="password" name="auth_password_confirm" id="auth_password_confirm"><span class="toggle-password" onclick="togglePasswordVisibility()"><img id="eye-icon-confirm" src="eye.svg" alt="Show Password"></span><span id="pass_match"></span></td></tr>
-			<tr><td></td><td><button class="btn_save_a" onclick="setAuth( document.getElementById('auth_username').value, document.getElementById('auth_password').value)">Save</button></td></tr>
+			<tr><td class=pa1 align="right">WEB authentication </td><td><label class="switch"><input type="checkbox" name="basicauth_enable" id="authid" data-bind="auth" data-set="basicauth_cfg?basicauth_enable="><span class="checkbox_slider round"></span></label> <span class=pa1 id="status_auth" data-on="auth"></span></td></tr>
+			<tr><td class=pa1 align="right">Username </td><td><input type="text" name="auth_username" id="auth_username" data-bind="auth_username"></td></tr>
+			<tr><td class=pa1 align="right">Password </td><td><input type="password" name="auth_password" id="auth_password"><span class="toggle-password" data-act="eye" title="Show / hide password"><svg class="ico" id="eye-icon" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 4l16 16"/></svg></span></td></tr>
+			<tr><td class=pa1 align="right">Confirm Password </td><td><input type="password" name="auth_password_confirm" id="auth_password_confirm"><span class="toggle-password" data-act="eye" title="Show / hide password"><svg class="ico" id="eye-icon-confirm" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 4l16 16"/></svg></span><span id="pass_match" title="Passwords match / do not match"><svg class="ico" viewBox="0 0 24 24"><path class="yes" d="M5 12.5l4.5 4.5L19 7.5"/><path class="no" d="M6 6l12 12M18 6L6 18"/></svg></span></td></tr>
+			<tr><td></td><td><button class="btn_save_a" data-act="form" data-url="basicauth_cfg" data-fields="auth_username=auth_username,auth_password=auth_password">Save</button></td></tr>
 		</table>
 	</center>
-</body>
-<script src="scripts.js"></script>
-<script>
-	get_data("auth");
-	document.getElementById("auth_password").addEventListener("input", validatePasswords);
-    document.getElementById("auth_password_confirm").addEventListener("input", validatePasswords);
-    validatePasswords();
-</script>

@@ -1,69 +1,193 @@
+/*
+ * Design tokens shared with the Prusa Annotate Platform prototype:
+ * warm grey surfaces, ink text, one signal orange, bevelled controls.
+ * The theme is set in <html data-theme>. The fonts are not downloaded (the camera
+ * works offline); Archivo / IBM Plex Mono are used when installed, otherwise the fallbacks.
+ */
+:root {
+    color-scheme: light;
+    --ff: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --ground: #E6E4DF;
+    --surface: #F2F1EE;
+    --surface2: #E9E7E2;
+    --surface3: #DCD9D2;
+    --ink: #191917;
+    --ink2: #4A4743;
+    --ink3: #605C57;
+    --line: #D3CFC8;
+    --line2: #BEB9B1;
+    --accent: #EE5B23;
+    --accent-fill: #CC4613;
+    --bar: var(--accent);
+    --focus: #191917;
+    --ctl: #F8F7F5;
+    --ctl-line: #C6C1B8;
+    --knob: #FFFFFF;
+    --ok: #2F6B3A;
+    --crit: #A93226;
+    --dis-bg: #E9E7E2;
+    --dis-line: #D3CFC8;
+    --r-sm: 5px;
+    --bevel: inset 0 1px 0 rgba(255, 255, 255, .75);
+    --press: inset 0 1px 2px rgba(0, 0, 0, .16);
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #121110;
+    --surface: #1C1B18;
+    --surface2: #232220;
+    --surface3: #2C2A26;
+    --ink: #F0EEE9;
+    --ink2: #BBB6AD;
+    --ink3: #A09B93;
+    --line: #2A2824;
+    --line2: #3A3730;
+    --accent: #F4682F;
+    --bar: var(--accent-fill);
+    --focus: #F0EEE9;
+    --ctl: #302D28;
+    --ctl-line: #413D35;
+    --knob: #BBB6AD;
+    --ok: #6FB985;
+    --crit: #EA8272;
+    --dis-bg: #232220;
+    --dis-line: #2A2824;
+    --bevel: inset 0 1px 0 rgba(255, 255, 255, .055);
+    --press: inset 0 1px 3px rgba(0, 0, 0, .6);
+}
+#github-link svg {
+    width: 25px;
+}
+/* the GitHub icon is black, in the dark theme it is inverted */
+[data-theme="dark"] #github-link svg {
+    filter: invert(1);
+}
 body {
-    font-family: sans-serif;
+    font-family: var(--ff);
+    background: var(--ground);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+hr {
+    border: 0;
+    height: 1px;
+    background: var(--line2);
+    margin-bottom: calc(.5em + 1px);
+}
+/* texts and controls of the pages (tabs) are 20 % larger */
+#content {
+    zoom: 1.2;
+    padding-left: 67px;   /* 80 px on the screen: the content starts at the left, not in the middle */
+}
+/* the texts start exactly under the first tab */
+#content table {
+    border-spacing: 0 2px;
+}
+#content td:first-child,
+#center_tb > tbody > tr > td {
+    padding-left: 0;
+}
+@media (max-width: 1250px) {
+    /* a narrower window: less space on the left, nothing overflows */
+    #content {
+        padding-left: 17px;
+    }
+    #cfg_bar #links {
+        padding-left: 20px;
+    }
+}
+#content center {
+    text-align: left;
+}
+.w2[align],
+.pa1[align] {
+    text-align: left;
+}
+#content a {
+    color: var(--ink);
+    text-decoration-color: var(--line2);
+    text-underline-offset: 3px;
 }
 /* index styles */
 .p1 {
-    color: #797979;
-    font: normal normal normal 18px/5px sans-serif;
-    letter-spacing: 0px;
+    color: var(--ink2);
+    font: 400 18px/24px var(--ff);
+    margin: 14px 0;
+    text-align: center;   /* centred under the snapshot */
+}
+.p1 b {
+    color: var(--ink);
+    font-weight: 600;
 }
 .p2 {
     text-align: left;
-    font: normal normal bold 14px/20px sans-serif;
-    letter-spacing: 0px;
-    color: #808080;
-    opacity: 1;
+    font: 600 13px/20px var(--ff);
+    color: var(--ink2);
     display: inline-block;
 }
 .p3 {
     text-align: left;
-    font: normal normal normal 14px/20px sans-serif;
-    letter-spacing: 0px;
-    color: #808080;
-    opacity: 1;
+    font: 400 13px/20px var(--ff);
+    color: var(--ink3);
     display: inline-block;
 }
 .p4 {
     text-align: left;
-    font: normal normal normal 14px/20px sans-serif;
-    letter-spacing: 0px;
-    color: #808080;
-    opacity: 1;
+    font: 500 14px/20px var(--ff);
+    color: var(--ink2);
 }
-.p5 {
-    text-align: center;
-    font: normal normal bold 14px/20px sans-serif;
-    letter-spacing: 0px;
-    color: #000000;
-    opacity: 1;
+/* icons drawn in the page: thin square strokes in the colour of the text */
+.ico {
+    width: 25px;
+    height: 25px;
+    margin-right: 3px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: square;
+}
+/* the LED of the camera is on */
+#light-icon.on .bulb {
+    fill: var(--accent);
+}
+#logo {
+    margin-left: 38px;   /* in line with the snapshot */
+}
+#photo {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    cursor: zoom-in;
+}
+/* the enlarged snapshot: centred in the window, above everything, the page is dimmed */
+#photo.zoomed {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    width: 100vw;
+    height: 100vh;
+    padding: 4vh 4vw;
+    object-fit: contain;
+    background: rgba(12, 13, 11, .88);
+    border: 0;
+    border-radius: 0;
+    cursor: zoom-out;
 }
 /* NAVIGATION BAR */
 nav {
     display: flex;
-    background-color: transparent;
-}
-.top_bar {
-    display: flex;
-    width: 100%;
-}
-.top_bar li {
-    display: inline-block;
-    padding: 5px;
-}
-.top_bar li a {
-    text-decoration: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-}
-.top_bar li a:hover {
-    text-decoration: underline #fa6831;
-    text-underline-position: under;
-    text-underline-offset: 8px;
-    text-decoration-thickness: 2px;
+    padding: 8px 0;
 }
 #links li a.active {
-    text-decoration: underline #fa6831;
+    color: var(--ink);
+    text-decoration: underline var(--accent);
     text-underline-position: under;
     text-underline-offset: 8px;
     text-decoration-thickness: 2px;
@@ -73,43 +197,92 @@ nav {
     display: flex;
     flex-direction: column;
     text-align: center;
-    font: normal normal bold 14px/20px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
+    font: 600 14px/20px var(--ff);
+    color: var(--ink);
+}
+/* the tabs on the left, the actions of the camera on the right behind a vertical line */
+#cfg_bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    text-align: left;
 }
 #cfg_bar li {
     display: inline-block;
-    padding: 14px;
+    padding: 4px 10px 14px;
     font-size: 16px;
-    left: 50%;
+}
+/* the tabs start 80 px from the left, in line with the content below them */
+#links {
+    padding-left: 80px;
+}
+#links li:first-child {
+    padding-left: 0;
+}
+.actions {
+    display: flex;
+    height: 20px;
+    margin: 4px 0 14px 8px;
+    padding: 0 0 0 12px;
+    border-left: 1px solid var(--line2);
+}
+#cfg_bar .actions li {
+    padding: 0 5px;
+    font: 500 13px/20px var(--ff);
+}
+.actions li:last-child {
+    padding-right: 0;
+}
+.actions a {
+    display: flex;
+    align-items: center;
+}
+.actions .ico {
+    width: 19px;
+    height: 19px;
+}
+/* a narrower window: icons only, the names are in the tooltips */
+@media (max-width: 1420px) {
+    .actions span {
+        display: none;
+    }
+    .actions .ico {
+        margin: 0 2px;
+    }
 }
 #cfg_bar li a {
     text-decoration: none;
     cursor: pointer;
-    color: #212529;
+    color: var(--ink2);
 }
 #cfg_bar li a:hover {
-    color: #fa6831;
+    color: var(--ink);
 }
-/* CONTAINER */
- .container {
-     display: table;
-     height: 100%;
-     width: 100%;
+/* LAYOUT: the snapshot with its controls on the left, the tabs with their content on the right */
+.layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 32px;
+    margin: 16px 8px 40px 38px;
 }
-.container_left-half {
-    grid-column: 1;
-    display: table-cell;
-    vertical-align: middle;
-    width: 50%;
-    text-align: center;
+.side {
+    flex: 0 0 34%;
+    max-width: 480px;
+    position: sticky;
+    top: 12px;
+    z-index: 1;   /* the enlarged snapshot has to be above the content of the tabs */
 }
-.container_right-half {
-    grid-column: 2;
-    display: table-cell;
-    vertical-align: middle;
-    width: 50%;
+.main {
+    flex: 1;
+    min-width: 0;
+}
+.main > hr {
+    margin-top: 0;
+}
+.shot-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
 }
 /* CHECKBOX SLIDER */
 .switch {
@@ -131,9 +304,9 @@ nav {
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: #ccc;
-    -webkit-transition: .4s;
-    transition: .4s;
+    background-color: var(--surface3);
+    box-shadow: var(--press);
+    transition: .2s;
 }
 .checkbox_slider:before {
     position: absolute;
@@ -142,20 +315,20 @@ nav {
     width: 13px;
     left: 2px;
     bottom: 2px;
-    background-color: white;
-    -webkit-transition: .4s;
-    transition: .4s;
+    background-color: var(--knob);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+    transition: .2s;
 }
 input:checked+.checkbox_slider {
-    background-color: #797979;
-}
-input:focus+.checkbox_slider {
-    box-shadow: 0 0 1px #797979;
+    background-color: var(--accent-fill);
 }
 input:checked+.checkbox_slider:before {
-    -webkit-transform: translateX(13px);
-    -ms-transform: translateX(13px);
+    background-color: #fff;
     transform: translateX(13px);
+}
+input:focus-visible+.checkbox_slider {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
 }
 .checkbox_slider.round {
     border-radius: 13px;
@@ -163,54 +336,129 @@ input:checked+.checkbox_slider:before {
 .checkbox_slider.round:before {
     border-radius: 50%;
 }
-/* BUTTON */
-.btn {
-    width: 306px;
-    height: 30px;
+/* BUTTONS - all the classes of the buttons start with "btn" */
+[class^="btn"] {
     text-align: center;
-    font: normal normal bold 14px/5px sans-serif;
-    color: #000000;
-    background-color: white;
-    border-radius: 5px;
-    border: 1px solid #343a40;
+    font: 500 14px/5px var(--ff);
+    color: var(--ink);
+    background-color: var(--ctl);
+    border: 1px solid var(--ctl-line);
+    border-radius: 100px;
+    box-shadow: var(--bevel), 0 1px 1.5px rgba(0, 0, 0, .07);
+    cursor: pointer;
 }
-.btn:hover {
-    background-color: #FA6831;
-    color: white;
+[class^="btn"]:hover {
+    background-color: var(--surface2);
+}
+[class^="btn"]:active {
+    box-shadow: var(--press);
+}
+[class^="btn"]:disabled {
+    background-color: var(--dis-bg);
+    border-color: var(--dis-line);
+    color: var(--ink3);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+[class^="btn_collapsible"].active {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+}
+.btn {
+    width: 100%;
+    height: 34px;
+}
+.btn_save {
+    width: 69px;
+    height: 24px;
+}
+.btn_save_w,
+.btn_save_a,
+.btn_update {
+    width: 178px;
+    height: 24px;
+}
+.btn_collapsible,
+.btn_collapsible_wifi {
+    width: 300px;
+    height: 24px;
+}
+/* INPUTS */
+input[type=text],
+input[type=password],
+select {
+    font: 13px var(--ff);
+    color: var(--ink);
+    background: var(--ctl);
+    border: 1px solid var(--ctl-line);
+    border-radius: var(--r-sm);
+    box-shadow: var(--press);
+    box-sizing: border-box;
+    height: 21px;
+    padding: 0 5px;
+}
+input[type=text],
+input[type=password] {
+    width: 185px;
+}
+select {
+    height: 19px;
+    padding: 0 2px;
+}
+input[type=file] {
+    font: 13px var(--ff);
+    color: var(--ink2);
+}
+input[type=file]::file-selector-button {
+    font: 500 13px var(--ff);
+    color: var(--ink);
+    background: var(--ctl);
+    border: 1px solid var(--ctl-line);
+    border-radius: 100px;
+    box-shadow: var(--bevel);
+    padding: 1px 10px;
+    cursor: pointer;
 }
 /* BOTTON table */
 #botton {
     width: 100%;
     text-align: center;
-    background: #F5F5F5 0% 0% no-repeat padding-box;
-    opacity: 1;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-shadow: var(--bevel);
     bottom: 0;
+}
+#botton a {
+    text-decoration-color: var(--line2);
+    text-underline-offset: 3px;
+}
+#botton a.active {
+    color: var(--ink);
 }
 /* ----- styles config ----- */
 .pc1 {
-    text-align: right;
-    font: normal normal normal 11px/5px sans-serif;
-    letter-spacing: 0px;
-    color: #797979;
-    opacity: 1;
+    text-align: left;
+    font: 400 11px/5px var(--ff);
+    color: var(--ink3);
 }
 .pc2 {
     text-align: left;
-    font: normal normal normal 12px/5px sans-serif;
-    letter-spacing: 0px;
-    color: #000000;
-    opacity: 1;
+    font: 400 12px/5px var(--ff);
+    color: var(--ink);
 }
 .pc3 {
-    text-align: right;
-    font: normal normal normal bold 12px/17px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
+    text-align: left;
+    font: 600 12px/17px var(--ff);
+    color: var(--ink);
+}
+#fingerprint {
+    font-family: var(--mono);
+    line-height: 15px;
+    overflow-wrap: anywhere;
 }
 /* data table */
 #data {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ff);
     border-collapse: collapse;
     width: 100%;
     table-layout: fixed;
@@ -218,33 +466,24 @@ input:checked+.checkbox_slider:before {
 #data td, #data th {
     padding: 8px;
 }
+#data td:first-child,
+#update td:first-child {
+    width: 215px;   /* the same column of the labels in all the tables */
+    white-space: nowrap;
+}
 #data th {
     padding-top: 12px;
     padding-bottom: 12px;
     text-align: left;
-}
-/* BUTTON */
-.btn_save {
-    width: 69px;
-    height: 24px;
-    text-align: center;
-    font: normal normal bold 14px/5px sans-serif;
-    color: #000000;
-    background-color: white;
-    border-radius: 5px;
-    border: 1px solid #343a40;
-}
-.btn_save:hover {
-    background-color: #FA6831;
-    color: white;
 }
 /* RANGE */
 .slider {
     -webkit-appearance: none;
     width: 133px;
     height: 10px;
-    border-radius: 5px;
-    background: linear-gradient(to right, #d3d3d3 50%, #FA6831 50%);
+    border-radius: 100px;
+    background: linear-gradient(to right, var(--surface3) 50%, var(--accent) 50%);
+    box-shadow: var(--press);
     outline: none;
 }
 .slider::-webkit-slider-thumb {
@@ -253,29 +492,32 @@ input:checked+.checkbox_slider:before {
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #FA6831;
+    background: var(--accent-fill);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 2px rgba(0, 0, 0, .25);
     cursor: pointer;
 }
 .slider::-moz-range-thumb {
     width: 16px;
     height: 16px;
+    border: 0;
     border-radius: 50%;
-    background: #FA6831;
+    background: var(--accent-fill);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 2px rgba(0, 0, 0, .25);
     cursor: pointer;
+}
+.slider:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
 }
 /* ----- styles wifi ----- */
 .w1 {
     text-align: left;
-    font: normal normal bold 12px/17px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
+    font: 600 12px/17px var(--ff);
+    color: var(--ink);
 }
 .w2 {
-    font: normal normal normal 11px/5px sans-serif;
-    letter-spacing: 0px;
-    color: #797979;
-    opacity: 1;
+    font: 400 11px/5px var(--ff);
+    color: var(--ink3);
 }
 .w2 span {
     vertical-align: middle;
@@ -286,103 +528,143 @@ input:checked+.checkbox_slider:before {
     table-layout: fixed;
     text-align: left;
 }
-#wificfg_tb {
-    margin-left: 30%;
+#center_tb > tbody > tr > td:first-child {
+    width: 0;
+    padding: 0;
+}
+td.w1,
+td.w2[align] {
+    white-space: nowrap;
+}
+td.w2:not([align]) {
+    line-height: 15px;
+    width: 300px;   /* the note wraps and does not stretch the column of the inputs */
+}
+/* the Save buttons start under the inputs, not in the middle of the column */
+#content td[align="center"] {
+    text-align: left;
 }
 /* wifi_ntw table */
 #wifi_ntw {
-    font: normal normal normal 12px/5px sans-serif;
+    font: 400 12px/5px var(--ff);
     border-collapse: collapse;
     width: 100%;
     table-layout: fixed;
     text-align: left;
 }
 #wifi_ntw td {
-    border-bottom: 1px solid #ddd;
-    padding: 8px;
+    border-bottom: 1px solid var(--line);
+    padding: 3px 8px;
+    line-height: 15px;
+    overflow-wrap: anywhere;
 }
-#wifi_ntw tr:nth-child(even) {
-    background: #F8F8F8 0% 0% no-repeat padding-box;
-}
-#wifi_ntw tr:hover {
-    background-color: #ddd;
+#wifi_ntw tr:hover td {
+    background-color: var(--surface2);
 }
 #wifi_ntw th {
-    background-color: transparent;
     text-align: left;
-    font: normal normal bold 13px/11px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
+    font: 500 13px/15px var(--ff);
+    color: var(--ink3);
+    vertical-align: bottom;
 }
 #wifi_ntw tr {
-    border-bottom: 1px solid #ccc;
+    border-bottom: 1px solid var(--line);
+}
+/* icon which copies the name of the network into the form */
+#wifi_ntw td:first-child div {
+    display: flex;
+    align-items: center;
+}
+#wifi_ntw a {
+    flex: none;
+    padding: 3px 6px 3px 0;
+    color: var(--ink3);
+}
+#wifi_ntw a:hover {
+    color: var(--ink);
+}
+#wifi_ntw a.done {
+    color: var(--ok);
+}
+#wifi_ntw .ico {
+    display: block;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+}
+[data-act="scan"] {
+    margin-top: 14px;   /* space between the list and the button */
 }
 #wifi_ntw img {
     width: 19px;
     height: 12px;
 }
-/* BUTTON */
-.btn_save_w {
-    width: 178px;
-    height: 24px;
-    text-align: center;
-    font: normal normal bold 14px/5px sans-serif;
-    color: #000000;
-    background-color: white;
-    border-radius: 5px;
-    border: 1px solid #343a40;
-}
-.btn_save_w:hover {
-    background-color: #FA6831;
-    color: white;
+#main-wifi-signal img {
+    vertical-align: middle;
+    margin-right: 4px;
 }
 /* ----- styles auth ----- */
 .pa1 {
-    text-align: right;
-    font: normal normal normal 11px/5px sans-serif;
-    letter-spacing: 0px;
-    color: #797979;
-    opacity: 1;
+    text-align: left;
+    font: 400 11px/5px var(--ff);
+    color: var(--ink3);
 }
 .pa2 {
     text-align: left;
-    font: normal normal bold 12px/17px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
+    font: 500 12px/17px var(--mono);
+    color: var(--ink);
 }
 .pa3 {
-    text-align: right;
-    font: normal normal normal bold 12px/17px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
-}
-/* BUTTON */
-.btn_save_a {
-    width: 178px;
-    height: 24px;
-    text-align: center;
-    font: normal normal bold 14px/5px sans-serif;
-    color: #000000;
-    background-color: white;
-    border-radius: 5px;
-    border: 1px solid #343a40;
-}
-.btn_save_a:hover {
-    background-color: #FA6831;
-    color: white;
+    text-align: left;
+    font: 600 12px/17px var(--ff);
+    color: var(--ink);
 }
 .toggle-password {
     position: relative;
     cursor: pointer;
 }
-.toggle-password img {
+.toggle-password .ico {
     position: absolute;
     top: 50%;
-    right: 0;
+    right: 4px;
+    width: 16px;
+    height: 16px;
+    margin: 0;
     transform: translateY(-50%);
+    color: var(--ink2);
+}
+.toggle-password .slash {
+    display: none;
+}
+.toggle-password.on .slash {
+    display: inline;
+}
+/* tick / cross: the passwords match / do not match */
+#pass_match {
+    color: var(--crit);
+}
+#pass_match.ok {
+    color: var(--ok);
+}
+#pass_match .ico {
+    width: 18px;
+    height: 18px;
+    margin: 0 0 0 6px;
+    vertical-align: middle;
+    stroke-width: 2.4;
+}
+#pass_match .yes,
+#pass_match.ok .no {
+    display: none;
+}
+#pass_match.ok .yes {
+    display: inline;
+}
+/* more air between the rows of the forms (authentication, Wi-Fi) */
+#auth_tb td,
+#wificfg_tb td,
+#center_tb table:not(#wifi_ntw) td {
+    padding: 5px 2px;
 }
 .password-container {
     display: flex;
@@ -396,108 +678,190 @@ input:checked+.checkbox_slider:before {
 }
 /* ----- styles system ----- */
 .ps1 {
-    text-align: right;
-    font: normal normal normal 11px/5px sans-serif;
-    letter-spacing: 0px;
-    color: #797979;
-    opacity: 1;
+    text-align: left;
+    font: 400 11px/5px var(--ff);
+    color: var(--ink3);
 }
 .ps2 {
     text-align: left;
-    font: normal normal normal 12px/5px sans-serif;
-    letter-spacing: 0px;
-    color: #000000;
-    opacity: 1;
+    font: 400 12px/5px var(--mono);
+    color: var(--ink);
 }
 .ps3 {
-    text-align: right;
-    font: normal normal normal bold 12px/17px sans-serif;
-    letter-spacing: 0px;
-    color: #2A2A2A;
-    opacity: 1;
+    text-align: left;
+    font: 600 12px/17px var(--ff);
+    color: var(--ink);
 }
 /* update table */
 #update {
-     font-family: Arial, Helvetica, sans-serif;
-     border-collapse: collapse;
-     width: 100%;
-     table-layout: fixed;
+    font-family: var(--ff);
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
 }
 #update td, #update th {
-     padding: 8px;
+    padding: 8px;
 }
 #update th {
-     padding-top: 12px;
-     padding-bottom: 12px;
-     text-align: left;
-}
-/* BUTTON */
-.btn_update {
-     width: 178px;
-     height: 24px;
-     text-align: center;
-     font: normal normal bold 14px/5px sans-serif;
-     color: #000000;
-     background-color: white;
-     border-radius: 5px;
-     border: 1px solid #343a40;
-}
-.btn_update:hover {
-     background-color: #FA6831;
-     color: white;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    text-align: left;
 }
 .underlined-text {
-     text-decoration: underline;
-     color: blue;
-     cursor: pointer;
+    text-decoration: underline var(--line2);
+    color: var(--ink);
+    cursor: pointer;
 }
-/* progress bar*/
+/* progress bar */
 .progress-container {
-     width: 30%;
-     background-color: #ccc;
+    width: 30%;
+    background-color: var(--surface3);
+    border-radius: 100px;
+    box-shadow: var(--press);
+    overflow: hidden;
 }
 .progress-bar {
-     width: 0px;
-     height: 15px;
-     background-color: #FA6831;
-     text-align: center;
-     line-height: 15px;
-     color: white;
-     padding-left: 3px;
-}
-/* advanced cam cfg */
-.content {
-    display: none;
-}
-.btn_collapsible {
-    width: 300px;
-    height: 24px;
+    width: 0px;
+    height: 15px;
+    background-color: var(--bar);
     text-align: center;
-    font: normal normal bold 14px/5px sans-serif;
-    color: #000000;
-    background-color: white;
-    border-radius: 5px;
-    border: 1px solid #343a40;
+    font: 500 11px/15px var(--mono);
+    color: var(--ink);
+    padding-left: 3px;
 }
-.btn_collapsible:hover {
-    background-color: #FA6831;
-    color: white;
-}
-/* advanced wifi cfg */
+/* advanced cam cfg, advanced wifi cfg */
+.content,
 .content_wifi {
     display: none;
 }
-.btn_collapsible_wifi {
-    width: 300px;
-    height: 24px;
-    text-align: center;
-    font: normal normal bold 14px/5px sans-serif;
-    color: #000000;
-    background-color: white;
-    border-radius: 5px;
-    border: 1px solid #343a40;
+
+/* ----- RESPONSIVE: narrow windows, tablets and phones - one column ----- */
+@media (max-width: 1000px) {
+    .layout {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 20px;
+        margin: 12px 4px 32px;
+    }
+    .side {
+        position: static;
+        flex: none;
+        max-width: 600px;
+    }
+    #logo {
+        margin-left: 4px;
+    }
+    /* the actions of the camera move to the header, next to the logo */
+    .actions {
+        position: absolute;
+        top: 14px;
+        right: 12px;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    #cfg_bar .actions li {
+        padding: 0;
+    }
+    .actions a {
+        padding: 8px;
+    }
+    .actions .ico {
+        width: 22px;
+        height: 22px;
+        margin: 0;
+    }
+    #content,
+    #cfg_bar #links {
+        padding-left: 0;
+    }
 }
-.btn_collapsible_wifi:hover {
-    background-color: #FA6831;
-    color: white;
+/* ----- RESPONSIVE: phones ----- */
+@media (max-width: 600px) {
+    #logo {
+        height: 28px;
+    }
+    .actions {
+        top: 11px;
+        right: 8px;
+    }
+    .p1 {
+        font-size: 16px;
+        margin: 10px 0;
+    }
+    /* the tabs wrap to two lines */
+    #cfg_bar #links {
+        margin-left: -8px;
+    }
+    #cfg_bar #links li {
+        padding: 4px 8px 12px;
+        font-size: 15px;
+    }
+    /* forms: the label above its control */
+    #content table:not(#wifi_ntw),
+    #content :not(#wifi_ntw) > tbody,
+    #content :not(#wifi_ntw) > tbody > tr,
+    #content :not(#wifi_ntw) > tbody > tr > td {
+        display: block;
+        width: auto !important;
+    }
+    #content td[align] {
+        text-align: left;
+    }
+    #content td:empty:not([style]),
+    #data td[style] + td[style] {
+        display: none;
+    }
+    .pc1, .pc2, .ps1, .ps2, .pa1, .pa2, td.w2 {
+        line-height: 16px;
+    }
+    #data td,
+    #update td {
+        padding: 3px 0 8px;
+    }
+    #data td:first-child,
+    #update td:first-child {
+        padding: 8px 0 0;
+    }
+    /* controls big enough for a finger; 14 px text keeps iOS from zooming into a focused field */
+    input[type=text],
+    input[type=password],
+    select {
+        height: 28px;
+        font-size: 14px;
+    }
+    select {
+        height: 26px;
+    }
+    #content [class^="btn"] {
+        height: 30px;
+        max-width: 100%;
+    }
+    .switch {
+        margin: 3px 0;
+    }
+    .progress-container {
+        width: 70%;
+    }
+    #wifi_ntw th {
+        font-size: 11px;
+    }
+    #wifi_ntw td {
+        padding: 5px 4px 5px 0;
+    }
+    /* footer: one item under another */
+    #botton,
+    #botton tbody,
+    #botton tr,
+    #botton td {
+        display: block;
+    }
+    #botton td {
+        padding: 6px 8px;
+        line-height: 26px;
+    }
+    #botton p {
+        margin: 0;
+    }
 }
