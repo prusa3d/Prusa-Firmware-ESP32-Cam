@@ -966,6 +966,22 @@ void WiFiMngt::SetMdns(String i_data) {
 }
 
 /**
+   @brief function for change of the host name in the running mDNS responder, without restart
+   @param none
+   @return bool - true = changed, false = the new name is used after restart
+*/
+bool WiFiMngt::ApplyMdns() {
+  esp_err_t ret = mdns_hostname_set(mDNS_record.c_str());
+  if (ESP_OK != ret) {
+    log->AddEvent(LogLevel_Warning, "mDNS record not changed, it is used after restart. Error: " + String(ret));
+    return false;
+  }
+
+  log->AddEvent(LogLevel_Info, "mDNS record changed: http://" + mDNS_record + ".local");
+  return true;
+}
+
+/**
    @brief function for set first connection flag
    @param bool - data
    @return none

@@ -71,7 +71,7 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define PHOTO_FRAGMENT_SIZE         2048                    ///< photo fragmentation size [bytes]
 #define LOOP_DELAY                  100                     ///< loop delay [ms]
 #define WIFI_CLIENT_WAIT_CON        false                   ///< wait for connecting to WiFi network
-#define WEB_CACHE_INTERVAL          86400                   ///< cache interval for browser [s] 86400s = 24h. Only jQuery and icons, HTML and CSS are checked with ETag every time
+#define WEB_CACHE_INTERVAL          86400                   ///< cache interval for browser [s] 86400s = 24h. Only icons, HTML and CSS are checked with ETag every time
 #define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum waiting for the copy of the photo for the web server, during capture of the photo [ms]
 #define WEB_APPLY_CFG_DELAY         500                     ///< apply WiFi cfg or restart MCU after the web response is sent [ms]
 
@@ -79,6 +79,25 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define OTA_UPDATE_API_SERVER       "api.github.com"        ///< OTA update server URL
 #define OTA_RESPONSE_TIMEOUT        10000                   ///< timeout for response from OTA server [ms]
 #define OTA_UPDATE_API_URL          F("/repos/prusa3d/Prusa-Firmware-ESP32-Cam/releases/latest")  ///< path to file with OTA update
+
+/* ---------------- SOCKET.IO CFG  --------------*/
+#define SOCKETIO_SERVER_HOST          "camera-signaling.prusa3d.com"  ///< Socket.IO server. For development a local server, for example "192.168.1.10"
+#define SOCKETIO_SERVER_PORT          443                     ///< Socket.IO server port
+#define SOCKETIO_SERVER_TLS           true                    ///< true = wss (TLS, root CA in Certificate.h), false = ws (local development server)
+#define SOCKETIO_SERVER_URL           "/socket.io/?EIO=4"     ///< Socket.IO v4 (Engine.IO v4), websocket without long-polling
+#define SOCKETIO_LOOP_DELAY           10                      ///< loop interval of the task SocketIo [ms]
+#define SOCKETIO_CHECK_INTERVAL       1000                    ///< interval for checking of WiFi, token and timeouts [ms]
+#define SOCKETIO_RECONNECT_MIN        30000                   ///< minimum random interval for the next connection [ms]
+#define SOCKETIO_RECONNECT_MAX        90000                   ///< maximum random interval for the next connection [ms]
+#define SOCKETIO_AUTH_ACK_TIMEOUT     10000                   ///< timeout for the acknowledgment of the authentication [ms]
+#define SOCKETIO_AUTH_FAIL_RETRY      300000                  ///< next connection after the failed authentication [ms]
+#define SOCKETIO_REAUTH_INTERVAL      (12UL * 60UL * 60UL * 1000UL)  ///< periodic authentication, 12 hours [ms]
+#define SOCKETIO_ENCODE_BUFFER_SIZE   512                     ///< buffer for the encoded protobuf message, in PSRAM [B]
+#define SOCKETIO_REQUEST_ID_MAX_LEN   64                      ///< maximum length of the request ID from the server incl. NUL [B]
+#define SOCKETIO_CONFIG_STRING_MAX_LEN 64                     ///< buffer for the camera name from the server incl. NUL, longer name = decoding error [B]
+#define SOCKETIO_WS_PING_INTERVAL     60000                   ///< websocket heartbeat: ping interval [ms]
+#define SOCKETIO_WS_PONG_TIMEOUT      90000                   ///< websocket heartbeat: pong timeout [ms]
+#define SOCKETIO_WS_DISCONNECT_COUNT  5                       ///< websocket heartbeat: disconnect after this count of missed pongs
 
 /* ---------- RESET CFG CONFIGURATION  ----------*/
 #define CFG_RESET_TIME_WAIT         10000                   ///< wait to 10 000 ms = 10s for reset cfg during grounded CFG_RESET_PIN 

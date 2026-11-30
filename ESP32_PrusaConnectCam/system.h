@@ -90,5 +90,6 @@ void System_TaskSerialCfg(void *);
 void System_TaskSystemTelemetry(void *);
 void System_TaskWiFiWatchdog(void *);
 void System_TaskSdCardRemove(void *);
+void System_TaskSocketIo(void *);
 
 /* EOF */

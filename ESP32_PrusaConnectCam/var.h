@@ -52,6 +52,7 @@ extern TaskHandle_t Task_SerialCfg;                  ///< task handle for serial
 extern TaskHandle_t Task_SystemTelemetry;            ///< task handle for system telemetry
 extern TaskHandle_t Task_WiFiWatchdog;               ///< task handle for wifi watchdog
 extern TaskHandle_t Task_Logger;                     ///< task handle for logger
+extern TaskHandle_t Task_SocketIo;                   ///< task handle for Socket.IO communication
 //extern TaskHandle_t Task_SdCardFileRemove;           ///< task handle for remove file from sd card  
 
 extern uint8_t StartRemoveSdCard;

@@ -10,6 +10,7 @@
 */
 
 #include "connect.h"
+#include "socketio_features.h"
 
 PrusaConnect Connect(&SystemConfig, &SystemLog, &SystemCamera, &SystemWifiMngt);
 
@@ -313,6 +314,12 @@ void PrusaConnect::SendInfoToBackend() {
     network_info["wifi_mac"] = SystemWifiMngt.GetWifiMac();
     network_info["wifi_ipv4"] = SystemWifiMngt.GetStaIp();
     network_info["wifi_ssid"] = SystemWifiMngt.GetStaSsid();
+
+    /* features supported by the camera, the same list as in the Socket.IO communication */
+    JsonArray features = json_data["features"].to<JsonArray>();
+    for (size_t i = 0; i < SOCKETIO_FEATURES_COUNT; i++) {
+      features.add(SocketIoFeaturesList[i]);
+    }
 
     serializeJson(json_data, json_string);
     log->AddEvent(LogLevel_Info, "Data: " + json_string);

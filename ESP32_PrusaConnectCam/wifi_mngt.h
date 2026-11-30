@@ -153,6 +153,7 @@ public:
   void SetEnableServiceAp(bool);
   void ConnectToSta();
   void SetMdns(String);
+  bool ApplyMdns();
   void SetFirstConnection(bool);
   void SetNetworkConfig(String, String, String, String);
   void SetNetIpMethod(uint8_t);

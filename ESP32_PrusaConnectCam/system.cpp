@@ -10,6 +10,7 @@
 */
 
 #include "system.h"
+#include "socketio_comm.h"
 
 /**
    @brief Function for init system library
@@ -820,6 +821,23 @@ void System_TaskWiFiWatchdog(void *pvParameters) {
 
     /* next start task */
     vTaskDelayUntil(&xLastWakeTime, TASK_WIFI_WATCHDOG / portTICK_PERIOD_MS);
+  }
+}
+
+/**
+ * @brief Function for Socket.IO communication task. Connection, receiving and sending run only in this task.
+ *        The task is not in the WDG: the library creates the TLS client just before the connection, the TLS handshake timeout
+ *        cannot be set (default in the core 120 s, longer than WDG_TIMEOUT)
+ *
+ * @param void *pvParameters
+ * @return none
+ */
+void System_TaskSocketIo(void *pvParameters) {
+  SystemLog.AddEvent(LogLevel_Info, F("SocketIo task. core: "), String(xPortGetCoreID()));
+
+  while (1) {
+    SystemSocketIo.Loop();
+    vTaskDelay(SOCKETIO_LOOP_DELAY / portTICK_PERIOD_MS);
   }
 }
 

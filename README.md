@@ -15,6 +15,7 @@ This project uses other libraries. It is necessary to install them in the Arduin
 - Library [ArduinoJson 7.4.3](https://github.com/bblanchon/ArduinoJson)
 - Library [UniqueID 1.3.0](https://github.com/ricaun/ArduinoUniqueID)
 - Library [DHTnew 0.5.5](https://github.com/RobTillaart/DHTNew)
+- Library [WebSockets 2.7.2](https://github.com/Links2004/arduinoWebSockets) (Library Manager: WebSockets by Markus Sattler)
 
 What we need for functionality:
 - Supported versions of boards built on **ESP32/ESP32-S3** processors with a camera [here](#supported_boards)
