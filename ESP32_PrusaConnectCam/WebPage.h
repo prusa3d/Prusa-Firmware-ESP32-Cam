@@ -269,6 +269,7 @@ const char page_system_html[] PROGMEM = R"rawliteral(
         <table id="data">
             <tr><td class="ps3">Status</td><td></td></tr>
             <tr><td class="ps1">Prusa Connect Status</td><td class="ps2" id="last_upload_status" data-bind="last_upload_status"></td></tr>
+            <tr><td class="ps1">Prusa Connect Socket.IO</td><td class="ps2" id="socketio_status" data-bind="socketio_status"></td></tr>
             <tr><td class="ps1">Wi-Fi mode</td><td class="ps2" id="wifi_mode" data-bind="wifi_mode"></td></tr>
 			<tr><td class="ps1">Wi-Fi service AP SSID</td><td class="ps2" id="service_ap_ssid" data-bind="service_ap_ssid"></td></tr>
             <tr><td class="ps1">Uptime</td><td class="ps2" id="uptime" data-bind="uptime"></td></tr>

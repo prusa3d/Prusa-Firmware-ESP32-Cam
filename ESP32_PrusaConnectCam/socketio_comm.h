@@ -49,6 +49,19 @@ enum SocketIoAck {
   SOCKETIO_ACK_TIMEOUT = 1001,                       ///< timeout
 };
 
+/**
+ * @brief status of the connection for the web page
+ */
+enum SocketIoStatus {
+  SOCKETIO_STATUS_WAITING = 0,                       ///< waiting for WiFi, token and fingerprint
+  SOCKETIO_STATUS_CONNECTING = 1,                    ///< connecting to the server
+  SOCKETIO_STATUS_AUTHENTICATING = 2,                ///< connected, waiting for the acknowledgment of the authentication
+  SOCKETIO_STATUS_CONNECTED = 3,                     ///< connected and authenticated
+  SOCKETIO_STATUS_AUTH_FAILED = 4,                   ///< authentication failed, waiting for the next attempt
+  SOCKETIO_STATUS_CONNECT_FAILED = 5,                ///< connection to the server failed (TCP or TLS), waiting for the next attempt
+  SOCKETIO_STATUS_DISCONNECTED = 6,                  ///< disconnected, waiting for the next attempt
+};
+
 class SocketIoComm {
 private:
   SioClient Client;                              ///< Socket.IO client
@@ -63,9 +76,16 @@ private:
   String AuthToken;                              ///< token used for the connection
   char RequestId[SOCKETIO_REQUEST_ID_MAX_LEN];   ///< request ID from the trigger, sent back in the response
 
+  /* status for the web page. Written only by the task SocketIo, read by the web server, therefore only 32-bit values */
+  volatile SocketIoStatus Status;                ///< status of the connection
+  volatile int32_t StatusAckCode;                ///< acknowledgment code of the failed authentication
+  volatile uint32_t StatusRetryInterval;         ///< interval to the next connection attempt [ms]
+  volatile unsigned long StatusTime;             ///< time of the last status change [ms]
+
   void Start(const String &);
   void Stop();
-  void SetAuthFailed(const String &);
+  void SetStatus(SocketIoStatus, uint32_t);
+  void SetAuthFailed(const String &, int32_t);
   uint32_t GetReconnectInterval();
   String GetFeaturesJson();
   String GetAckText(int32_t);
@@ -90,6 +110,7 @@ public:
   void Init();
   void Loop();
   void ClientEvent(SioClientEventType, const SioPacket *, const uint8_t *, size_t);
+  String GetStatusText();
 };
 
 extern SocketIoComm SystemSocketIo;  ///< Socket.IO communication object

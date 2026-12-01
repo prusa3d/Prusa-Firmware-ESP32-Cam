@@ -1249,6 +1249,7 @@ char *Server_GetJsonData() {
   doc_json["auth"] = Server_TranslateBoolToString(WebBasicAuth.EnableAuth);
   doc_json["auth_username"] = WebBasicAuth.UserName;
   doc_json["last_upload_status"] = Connect.GetBackendReceivedStatus();
+  doc_json["socketio_status"] = SystemSocketIo.GetStatusText();
   doc_json["wifi_network_status"] = SystemWifiMngt.GetStaStatus();
   doc_json["log_level"] = String(SystemLog.GetLogLevel());
   doc_json["uptime"] = uptime;

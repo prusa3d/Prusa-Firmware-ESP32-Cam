@@ -33,6 +33,7 @@
 #include "wifi_mngt.h"
 #include "WebStream.h"
 #include "ExternalTemperatureSensor.h"
+#include "socketio_comm.h"
 
 extern AsyncWebServer server;  ///< global variable for web server
 

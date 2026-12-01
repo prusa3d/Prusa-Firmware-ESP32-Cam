@@ -44,6 +44,10 @@ SocketIoComm::SocketIoComm() {
   LastCheckTime = 0;
   AuthToken = "";
   RequestId[0] = '\0';
+  Status = SOCKETIO_STATUS_WAITING;
+  StatusAckCode = SOCKETIO_ACK_OK;
+  StatusRetryInterval = 0;
+  StatusTime = 0;
 }
 
 /**
@@ -93,7 +97,7 @@ void SocketIoComm::Loop() {
 
     /* timeout of the authentication acknowledgment */
     if ((true == Started) && (AuthAckId >= 0) && ((millis() - AuthSendTime) > SOCKETIO_AUTH_ACK_TIMEOUT)) {
-      SetAuthFailed(F("acknowledgment timeout"));
+      SetAuthFailed(F("acknowledgment timeout"), SOCKETIO_ACK_TIMEOUT);
     }
 
     /* periodic authentication */
@@ -126,6 +130,7 @@ void SocketIoComm::Start(const String &i_token) {
   Client.setReconnectInterval(GetReconnectInterval());
   Client.Begin(SOCKETIO_SERVER_HOST, SOCKETIO_SERVER_PORT, SOCKETIO_SERVER_URL, SOCKETIO_SERVER_TLS, root_CAs);
   Started = true;
+  SetStatus(SOCKETIO_STATUS_CONNECTING, 0);
 }
 
 /**
@@ -139,19 +144,36 @@ void SocketIoComm::Stop() {
   Authenticated = false;
   AuthAckId = -1;
   Client.disconnect();
+  SetStatus(SOCKETIO_STATUS_WAITING, 0);
+}
+
+/**
+ * @brief Set the status of the connection for the web page
+ *
+ * @param SocketIoStatus - status
+ * @param uint32_t - interval to the next connection attempt [ms], 0 = without the next attempt
+ * @return none
+ */
+void SocketIoComm::SetStatus(SocketIoStatus i_status, uint32_t i_retry_interval) {
+  StatusRetryInterval = i_retry_interval;
+  StatusTime = millis();
+  Status = i_status;
 }
 
 /**
  * @brief Authentication failed: disconnect, next connection after SOCKETIO_AUTH_FAIL_RETRY
  *
  * @param const String & - reason
+ * @param int32_t - acknowledgment code for the web page
  * @return none
  */
-void SocketIoComm::SetAuthFailed(const String &i_reason) {
+void SocketIoComm::SetAuthFailed(const String &i_reason, int32_t i_ack_code) {
   SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: authentication failed: " + i_reason + ". Next attempt in " + String(SOCKETIO_AUTH_FAIL_RETRY / 1000) + " s");
   Authenticated = false;
   AuthFailed = true;
   AuthAckId = -1;
+  StatusAckCode = i_ack_code;
+  SetStatus(SOCKETIO_STATUS_AUTH_FAILED, SOCKETIO_AUTH_FAIL_RETRY);
   Client.RequestDisconnect();
 }
 
@@ -228,7 +250,7 @@ void SocketIoComm::SendAuthentication() {
 
   int32_t ack_id = SendMessage(SOCKETIO_EVENT_AUTHENTICATE, camera_protocol_CameraAuthentication_fields, &msg);
   if (ack_id < 0) {
-    SetAuthFailed(F("message not sent"));
+    SetAuthFailed(F("message not sent"), SOCKETIO_ACK_UNKNOWN);
     return;
   }
 
@@ -379,6 +401,7 @@ void SocketIoComm::ClientEvent(SioClientEventType i_type, const SioPacket *i_pac
   switch (i_type) {
     case SioClientEvent_Connected:
       SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: connected"));
+      SetStatus(SOCKETIO_STATUS_AUTHENTICATING, 0);
       SendAuthentication();
       break;
 
@@ -392,6 +415,8 @@ void SocketIoComm::ClientEvent(SioClientEventType i_type, const SioPacket *i_pac
       }
       if (true == Started) {
         uint32_t interval = (true == AuthFailed) ? SOCKETIO_AUTH_FAIL_RETRY : GetReconnectInterval();
+        /* after the failed authentication the web page shows its reason */
+        SetStatus((true == AuthFailed) ? SOCKETIO_STATUS_AUTH_FAILED : SOCKETIO_STATUS_DISCONNECTED, interval);
         AuthFailed = false;
         Client.setReconnectInterval(interval);
         SystemLog.AddEvent(LogLevel_Info, "Socket.IO: disconnected" + reason + ". Next connection in " + String(interval / 1000) + " s");
@@ -404,6 +429,7 @@ void SocketIoComm::ClientEvent(SioClientEventType i_type, const SioPacket *i_pac
     case SioClientEvent_ConnectFailed: {
       uint32_t interval = GetReconnectInterval();
       Client.setReconnectInterval(interval);
+      SetStatus(SOCKETIO_STATUS_CONNECT_FAILED, interval);
       SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: connection to the server failed. Next attempt in " + String(interval / 1000) + " s");
       break;
     }
@@ -433,9 +459,10 @@ void SocketIoComm::HandleAck(const SioPacket *i_packet) {
     if (SOCKETIO_ACK_OK == i_packet->AckCode) {
       Authenticated = true;
       LastAuthTime = millis();
+      SetStatus(SOCKETIO_STATUS_CONNECTED, 0);
       SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: authenticated"));
     } else {
-      SetAuthFailed(GetAckText(i_packet->AckCode));
+      SetAuthFailed(GetAckText(i_packet->AckCode), i_packet->AckCode);
     }
 
   } else if (SOCKETIO_ACK_OK != i_packet->AckCode) {
@@ -586,6 +613,48 @@ int32_t SocketIoComm::SetCameraName(const char *i_name) {
   SystemWifiMngt.ApplyMdns();
   Connect.UpdateDeviceInformation();
   return SOCKETIO_ACK_OK;
+}
+
+/**
+ * @brief Status of the connection for the web page. Called from the web server task
+ *
+ * @param none
+ * @return String - status text
+ */
+String SocketIoComm::GetStatusText() {
+  SocketIoStatus status = Status;
+  int32_t ack_code = StatusAckCode;
+  uint32_t interval = StatusRetryInterval;
+  unsigned long elapsed = millis() - StatusTime;
+  String retry = "";
+
+  /* the library does not report the start of the next attempt, after the interval it is connecting */
+  if ((SOCKETIO_STATUS_AUTH_FAILED == status) || (SOCKETIO_STATUS_CONNECT_FAILED == status) || (SOCKETIO_STATUS_DISCONNECTED == status)) {
+    if (elapsed >= interval) {
+      status = SOCKETIO_STATUS_CONNECTING;
+    } else {
+      retry = ". Next attempt in " + String((interval - elapsed + 999) / 1000) + " s";
+    }
+  }
+
+  switch (status) {
+    case SOCKETIO_STATUS_WAITING:
+      return F("Waiting for Wi-Fi and token");
+    case SOCKETIO_STATUS_CONNECTING:
+      return F("Connecting...");
+    case SOCKETIO_STATUS_AUTHENTICATING:
+      return F("Authenticating...");
+    case SOCKETIO_STATUS_CONNECTED:
+      return F("Connected");
+    case SOCKETIO_STATUS_AUTH_FAILED:
+      return "Authentication failed: " + GetAckText(ack_code) + retry;
+    case SOCKETIO_STATUS_CONNECT_FAILED:
+      return "Connection failed" + retry;
+    case SOCKETIO_STATUS_DISCONNECTED:
+      return "Disconnected" + retry;
+    default:
+      return F("Unknown");
+  }
 }
 
 /* EOF */
