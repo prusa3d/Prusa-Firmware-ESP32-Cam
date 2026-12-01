@@ -192,11 +192,6 @@ However, a 5mm LED can also be connected directly. **CAUTION**: The digital GPIO
 
 The device requires a 5V power supply, with a maximum current consumption of 2A. Power is supplied via a micro USB connector when using the original programmer.
 
-<a name="power_supply"></a>
-## Power Supply
-
-The device requires a 5V power supply, with a maximum current consumption of 2A. Power is supplied via a micro USB connector when using the original programmer.
-
 <a name="ext_sens"></a>
 ## External temperature sensor DHT22/DHT11
 
