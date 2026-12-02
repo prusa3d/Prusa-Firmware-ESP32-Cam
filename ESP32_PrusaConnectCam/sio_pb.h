@@ -1,7 +1,7 @@
 /**
    @file sio_pb.h
 
-   @brief nanopb callbacks for the protobuf string fields. The string is encoded directly from the existing memory,
+   @brief nanopb callbacks for the protobuf string fields and the list of resolutions. The string is encoded directly from the existing memory,
           the received string is decoded only into the buffer of the processed field. Pure functions, tested on the host.
 
    @author Miroslav Pivovarsky
@@ -16,6 +16,7 @@
 #include "src/nanopb/pb.h"
 #include "src/nanopb/pb_encode.h"
 #include "src/nanopb/pb_decode.h"
+#include "src/protobuf/prusa_cam.pb.h"
 
 /**
  * @brief buffer for the decoded string
@@ -25,9 +26,19 @@ struct SioPbStringBuffer {
   size_t Size;   ///< buffer size [B]
 };
 
+/**
+ * @brief list of the resolutions for the repeated field
+ */
+struct SioPbResolutionList {
+  const camera_protocol_Resolution *Items;  ///< resolutions
+  size_t Count;                             ///< count of the resolutions
+};
+
 bool SioPbEncodeString(pb_ostream_t *, const pb_field_t *, void *const *);
 bool SioPbDecodeString(pb_istream_t *, const pb_field_t *, void **);
 void SioPbSetEncodeString(pb_callback_t *, const char *);
 void SioPbSetDecodeString(pb_callback_t *, SioPbStringBuffer *);
+bool SioPbEncodeResolutions(pb_ostream_t *, const pb_field_t *, void *const *);
+void SioPbSetEncodeResolutions(pb_callback_t *, const SioPbResolutionList *);
 
 /* EOF */

@@ -92,9 +92,13 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define SOCKETIO_AUTH_ACK_TIMEOUT     10000                   ///< timeout for the acknowledgment of the authentication [ms]
 #define SOCKETIO_AUTH_FAIL_RETRY      300000                  ///< next connection after the failed authentication [ms]
 #define SOCKETIO_REAUTH_INTERVAL      (12UL * 60UL * 60UL * 1000UL)  ///< periodic authentication, 12 hours [ms]
-#define SOCKETIO_ENCODE_BUFFER_SIZE   512                     ///< buffer for the encoded protobuf message, in PSRAM [B]
+#define SOCKETIO_ENCODE_BUFFER_SIZE   1024                    ///< buffer for the encoded protobuf message, in PSRAM [B]
 #define SOCKETIO_REQUEST_ID_MAX_LEN   64                      ///< maximum length of the request ID from the server incl. NUL [B]
 #define SOCKETIO_CONFIG_STRING_MAX_LEN 64                     ///< buffer for the camera name from the server incl. NUL, longer name = decoding error [B]
+#define SOCKETIO_FLASH_TIME_MIN       50                      ///< minimum flash duration from the server, the same as on the web page [ms]
+#define SOCKETIO_FLASH_TIME_MAX       1500                    ///< maximum flash duration from the server, the same as on the web page [ms]
+#define SOCKETIO_PHOTO_QUALITY_BEST   10                      ///< JPEG quality for the photo quality 100 % from the server, the best quality on the web page
+#define SOCKETIO_PHOTO_QUALITY_WORST  63                      ///< JPEG quality for the photo quality 1 % from the server, the worst quality on the web page
 #define SOCKETIO_WS_PING_INTERVAL     60000                   ///< websocket heartbeat: ping interval [ms]
 #define SOCKETIO_WS_PONG_TIMEOUT      90000                   ///< websocket heartbeat: pong timeout [ms]
 #define SOCKETIO_WS_DISCONNECT_COUNT  5                       ///< websocket heartbeat: disconnect after this count of missed pongs

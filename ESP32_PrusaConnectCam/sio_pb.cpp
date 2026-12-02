@@ -1,7 +1,7 @@
 /**
    @file sio_pb.cpp
 
-   @brief nanopb callbacks for the protobuf string fields
+   @brief nanopb callbacks for the protobuf string fields and the list of resolutions
 
    @author Miroslav Pivovarsky
    Contact: miroslav.pivovarsky@gmail.com
@@ -87,6 +87,44 @@ void SioPbSetDecodeString(pb_callback_t *cb, SioPbStringBuffer *buf) {
   }
   cb->funcs.decode = SioPbDecodeString;
   cb->arg = (void *)buf;
+}
+
+/**
+ * @brief nanopb callback for encoding the repeated field with the resolutions. Empty list is not encoded
+ *
+ * @param pb_ostream_t * - output stream
+ * @param const pb_field_t * - field
+ * @param void * const * - arg: const SioPbResolutionList *
+ * @return bool - true = OK
+ */
+bool SioPbEncodeResolutions(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
+  const SioPbResolutionList *list = (const SioPbResolutionList *)(*arg);
+  if ((NULL == list) || (NULL == list->Items)) {
+    return true;
+  }
+
+  for (size_t i = 0; i < list->Count; i++) {
+    if (false == pb_encode_tag_for_field(stream, field)) {
+      return false;
+    }
+    if (false == pb_encode_submessage(stream, camera_protocol_Resolution_fields, &list->Items[i])) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * @brief Set the encode callback for the repeated field with the resolutions
+ *
+ * @param pb_callback_t * - field callback
+ * @param const SioPbResolutionList * - list, must be valid until the message is encoded
+ * @return none
+ */
+void SioPbSetEncodeResolutions(pb_callback_t *cb, const SioPbResolutionList *list) {
+  cb->funcs.encode = SioPbEncodeResolutions;
+  cb->arg = (void *)list;
 }
 
 /* EOF */

@@ -1,7 +1,8 @@
 /**
    @file socketio_comm.h
 
-   @brief Communication with the Prusa Socket.IO server: authentication, status, features, protobuf version and camera name.
+   @brief Communication with the Prusa Socket.IO server: authentication, status, features, protobuf version, camera name,
+          light, flash, image rotation, snapshot interval, timelapse, log level, photo quality, resolution, snapshot and reboot.
           Messages are binary protobuf (nanopb, src/protobuf/prusa_cam.proto), the protocol is the same as in Prusa-Cam
 
    @author Miroslav Pivovarsky
@@ -21,6 +22,9 @@
 #include "src/protobuf/prusa_cam.pb.h"
 
 #define PROTOBUF_SCHEMA_VERSION           "4.6"                    ///< protobuf schema version, src/protobuf/prusa_cam.proto
+#define SOCKETIO_UPTIME_TEXT_LEN          32                       ///< buffer for the uptime text in the status, "D days, HH:MM:SS" incl. NUL [B]
+#define SOCKETIO_TIMEZONE_TEXT_LEN        16                       ///< buffer for the timezone text in the status, "UTC+5:30" incl. NUL [B]
+#define SOCKETIO_MJPEG_STREAM_PATH        "/stream.mjpg"           ///< MJPEG stream of the web server (WebServer.cpp), sent as the RTSP stream URL
 
 /* socket.io events, the same as in Prusa-Cam */
 #define SOCKETIO_EVENT_AUTHENTICATE       "camera_authentication"  ///< socket.io event for camera authentication
@@ -101,7 +105,15 @@ private:
   void HandleEvent(const SioPacket *, const uint8_t *, size_t);
   void HandleTrigger(const SioPacket *, const uint8_t *, size_t);
   void HandleConfiguration(const SioPacket *, const uint8_t *, size_t);
-  int32_t SetCameraName(const char *);
+  int32_t CheckConfiguration(const camera_protocol_ServerToCamera *, const char *);
+  void SetCameraName(const char *);
+  void SetLightFlash(const camera_protocol_CameraControl *);
+  void SetImageRotation(camera_protocol_ImageRotation);
+  void SetSnapshotInterval(uint32_t);
+  int32_t SetTimelapse(camera_protocol_BooleanState);
+  void SetLogLevel(camera_protocol_LogLevel);
+  void SetPhotoQuality(uint32_t);
+  void SetResolution(uint8_t);
 
 public:
   SocketIoComm();
