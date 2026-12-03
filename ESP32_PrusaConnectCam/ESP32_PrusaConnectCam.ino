@@ -40,17 +40,17 @@
 #include <ESPmDNS.h>
 #include "esp32-hal-cpu.h"
 
-#include "WebServer.h"
-#include "cfg.h"
-#include "var.h"
+#include "src/web/WebServer.h"
+#include "src/system/cfg.h"
+#include "src/system/var.h"
 #include "mcu_cfg.h"
-#include "system.h"
-#include "micro_sd.h"
-#include "log.h"
-#include "connect.h"
-#include "wifi_mngt.h"
-#include "serial_cfg.h"
-#include "socketio_comm.h"
+#include "src/system/system.h"
+#include "src/microsd/micro_sd.h"
+#include "src/logging/log.h"
+#include "src/connect/connect.h"
+#include "src/wifi/wifi_mngt.h"
+#include "src/serial/serial_cfg.h"
+#include "src/socketio/socketio_comm.h"
 
 void setup() {
   /* Serial port for debugging purposes */

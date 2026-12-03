@@ -6,7 +6,7 @@
 
 set -e
 
-webpage_path=../ESP32_PrusaConnectCam/WebPage.h
+webpage_path=../ESP32_PrusaConnectCam/src/web/WebPage.h
 
 # file of the web interface -> name of the variable in WebPage.h
 files=(
