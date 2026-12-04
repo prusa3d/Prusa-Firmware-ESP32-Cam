@@ -211,4 +211,69 @@ size_t SioBuildAck(char *buf, size_t size, int32_t ackId, int32_t code) {
   return (size_t)len;
 }
 
+/**
+ * @brief Binary data of the message as the hex text for the log: "0a 16 ff". Every occurrence of the secret text (token)
+ *        is masked as "**". When the text buffer is small, the text has as many bytes as fit and " ..."
+ *
+ * @param const uint8_t * - binary data
+ * @param size_t - data length
+ * @param const char * - secret text to mask, NULL or "" = nothing to mask
+ * @param char * - output text
+ * @param size_t - output text buffer size, 3 B for each byte
+ * @return size_t - count of the bytes in the text
+ */
+size_t SioHexText(const uint8_t *data, size_t length, const char *mask, char *text, size_t size) {
+  if ((NULL == text) || (0 == size)) {
+    return 0;
+  }
+
+  text[0] = '\0';
+  if ((NULL == data) || (0 == length)) {
+    return 0;
+  }
+
+  /* all bytes "xx" with the space between them and NUL, or as many bytes as fit before " ..." */
+  size_t count = length;
+  bool truncated = false;
+  if ((length * 3) > size) {
+    count = (size >= 5) ? ((size - 4) / 3) : 0;
+    truncated = true;
+  }
+
+  size_t mask_len = (NULL == mask) ? 0 : strlen(mask);
+  size_t masked = 0;
+  size_t pos = 0;
+  for (size_t i = 0; i < count; i++) {
+    if ((0 == masked) && (mask_len > 0) && ((i + mask_len) <= length) && (0 == memcmp(&data[i], mask, mask_len))) {
+      masked = mask_len;
+    }
+
+    if (i > 0) {
+      text[pos++] = ' ';
+    }
+
+    if (masked > 0) {
+      text[pos++] = '*';
+      text[pos++] = '*';
+      masked--;
+    } else {
+      static const char hex[] = "0123456789abcdef";
+      text[pos++] = hex[data[i] >> 4];
+      text[pos++] = hex[data[i] & 0x0f];
+    }
+  }
+
+  if (true == truncated) {
+    const char *dots = (count > 0) ? " ..." : "...";
+    size_t dots_len = strlen(dots);
+    if ((pos + dots_len) < size) {
+      memcpy(&text[pos], dots, dots_len);
+      pos += dots_len;
+    }
+  }
+
+  text[pos] = '\0';
+  return count;
+}
+
 /* EOF */

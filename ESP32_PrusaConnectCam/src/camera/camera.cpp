@@ -158,10 +158,11 @@ void Camera::InitCameraModule() {
   /* Camera init */
   err = esp_camera_init(&CameraConfig);
 
-  /* OV2640 sometimes does not acknowledge the register write after the register 0x39 in set_framesize() of the driver (SCCB_Write Failed, ret 259).
+  /* OV2640 sometimes does not acknowledge the register write after the register 0x39 (SCCB_Write Failed, ret 259 or 264): in set_framesize() of the driver
+     (ESP_ERR_CAMERA_FAILED_TO_SET_FRAME_SIZE) or in the software reset of the sensor in the probe (Camera probe failed, ESP_FAIL).
      The next init with the same frame size usually works, esp_camera_init() calls esp_camera_deinit() after the error */
-  for (uint8_t i = 1; (err == ESP_ERR_CAMERA_FAILED_TO_SET_FRAME_SIZE) && (i < CAMERA_INIT_ATTEMPTS); i++) {
-    log->AddEvent(LogLevel_Warning, F("Camera failed to set frame size, init again. Attempt: "), String(i + 1));
+  for (uint8_t i = 1; ((err == ESP_ERR_CAMERA_FAILED_TO_SET_FRAME_SIZE) || (err == ESP_FAIL)) && (i < CAMERA_INIT_ATTEMPTS); i++) {
+    log->AddEvent(LogLevel_Warning, "Camera init failed. Error: " + String(err, HEX) + ", init again. Attempt: " + String(i + 1));
     delay(CAMERA_INIT_RETRY_DELAY);
     err = esp_camera_init(&CameraConfig);
   }

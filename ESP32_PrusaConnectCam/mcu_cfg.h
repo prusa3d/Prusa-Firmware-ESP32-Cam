@@ -30,12 +30,13 @@
 #define SW_BUILD                    SwBuild                 ///< build: date, time and ELF SHA256, the same in all files. var.cpp, completed in setup()
 extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, var.cpp
 #define CONSOLE_VERBOSE_DEBUG       false                   ///< enable/disable verbose debug log level for console
-#define CERT_DIAGNOSTIC             true                    ///< enable/disable one-time diagnostic of the TLS certificate chain
+#define CERT_DIAGNOSTIC             false                   ///< enable/disable one-time diagnostic of the TLS certificate chain
 #define DEVICE_HOSTNAME             "Prusa-ESP32cam"        ///< device hostname
 #define CAMERA_MAX_FAIL_CAPTURE     5                       ///< maximum count for failed capture
-#define CAMERA_INIT_ATTEMPTS        3                       ///< maximum count of the camera init with the same frame size, when the driver fails to set the frame size
+#define CAMERA_INIT_ATTEMPTS        3                       ///< maximum count of the camera init with the same frame size, when the sensor does not acknowledge the register write (probe, frame size)
 #define CAMERA_INIT_RETRY_DELAY     100                     ///< delay before the next camera init with the same frame size [ms]
 #define TLS_PSRAM_ALLOC_MIN_SIZE    1024                    ///< mbedTLS allocations from this size (TLS buffers, certificates, handshake) are in PSRAM, smaller allocations in internal RAM [B]
+#define MALLOC_INTERNAL_MAX_SIZE    1024                    ///< malloc/new up to this size in internal RAM, larger in PSRAM (Arduino default 4096). lwIP TCP segments ~1.5 KB [B]
 
 /* ------------ PRUSA BACKEND CFG  --------------*/
 #define HOST_URL_CAM_PATH           "/c/snapshot"           ///< path for sending photo to prusa connect
@@ -93,8 +94,9 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define SOCKETIO_AUTH_FAIL_RETRY      300000                  ///< next connection after the failed authentication [ms]
 #define SOCKETIO_REAUTH_INTERVAL      (12UL * 60UL * 60UL * 1000UL)  ///< periodic authentication, 12 hours [ms]
 #define SOCKETIO_ENCODE_BUFFER_SIZE   1024                    ///< buffer for the encoded protobuf message, in PSRAM [B]
+#define SOCKETIO_LOG_DATA_MAX_LEN     256                     ///< maximum data of the received message in the log (hex text 3 B for each byte, buffer in PSRAM) [B]
 #define SOCKETIO_REQUEST_ID_MAX_LEN   64                      ///< maximum length of the request ID from the server incl. NUL [B]
-#define SOCKETIO_CONFIG_STRING_MAX_LEN 64                     ///< buffer for the camera name from the server incl. NUL, longer name = decoding error [B]
+#define SOCKETIO_CONFIG_STRING_MAX_LEN 64                     ///< buffer for the camera name from the server incl. NUL, longer name = decoding error. Printing job name only for the log, longer is truncated [B]
 #define SOCKETIO_FLASH_TIME_MIN       50                      ///< minimum flash duration from the server, the same as on the web page [ms]
 #define SOCKETIO_FLASH_TIME_MAX       1500                    ///< maximum flash duration from the server, the same as on the web page [ms]
 #define SOCKETIO_PHOTO_QUALITY_BEST   10                      ///< JPEG quality for the photo quality 100 % from the server, the best quality on the web page

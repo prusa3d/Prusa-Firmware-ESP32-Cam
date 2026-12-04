@@ -90,6 +90,49 @@ void SioPbSetDecodeString(pb_callback_t *cb, SioPbStringBuffer *buf) {
 }
 
 /**
+ * @brief nanopb callback for decoding the string into the buffer. The string longer than the buffer size - 1 is truncated,
+ *        the rest of the string is skipped (e.g. the printing job name only for the log)
+ *
+ * @param pb_istream_t * - input stream
+ * @param const pb_field_t * - field
+ * @param void ** - arg: SioPbStringBuffer *
+ * @return bool - true = OK
+ */
+bool SioPbDecodeStringTrunc(pb_istream_t *stream, const pb_field_t *field, void **arg) {
+  (void)field;
+  SioPbStringBuffer *buf = (SioPbStringBuffer *)(*arg);
+  if ((NULL == buf) || (NULL == buf->Buffer) || (0 == buf->Size)) {
+    PB_RETURN_ERROR(stream, "no string buffer");
+  }
+
+  size_t length = stream->bytes_left;
+  size_t copy = (length < buf->Size) ? length : (buf->Size - 1);
+
+  if (false == pb_read(stream, (pb_byte_t *)buf->Buffer, copy)) {
+    return false;
+  }
+  buf->Buffer[copy] = '\0';
+
+  /* NULL = skip the rest of the string */
+  return pb_read(stream, NULL, length - copy);
+}
+
+/**
+ * @brief Set the decode callback for the string field, the longer string is truncated
+ *
+ * @param pb_callback_t * - field callback
+ * @param SioPbStringBuffer * - buffer for the string, must be valid until the message is decoded
+ * @return none
+ */
+void SioPbSetDecodeStringTrunc(pb_callback_t *cb, SioPbStringBuffer *buf) {
+  if ((NULL != buf) && (NULL != buf->Buffer) && (buf->Size > 0)) {
+    buf->Buffer[0] = '\0';
+  }
+  cb->funcs.decode = SioPbDecodeStringTrunc;
+  cb->arg = (void *)buf;
+}
+
+/**
  * @brief nanopb callback for encoding the repeated field with the resolutions. Empty list is not encoded
  *
  * @param pb_ostream_t * - output stream

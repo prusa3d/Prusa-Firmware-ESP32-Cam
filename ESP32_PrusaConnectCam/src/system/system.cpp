@@ -40,6 +40,7 @@ void System_Init() {
   
   System_CheckIfPsramIsUsed();
   System_SetMbedtlsMemoryAlloc();
+  System_SetMallocPsramLimit();
 }
 
 /**
@@ -96,6 +97,25 @@ void System_SetMbedtlsMemoryAlloc() {
   } else {
     SystemLog.AddEvent(LogLevel_Info, F("mbedTLS memory: internal RAM"));
   }
+}
+
+/**
+   @brief Set the limit for malloc/new, larger allocations are in PSRAM (Arduino sets 4096 B in psramInit()). lwIP allocates with malloc
+          (CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP is not set), the TCP segments (~1.5 KB) of the web server, stream, upload and Socket.IO
+          are then in PSRAM instead of the internal RAM. The WiFi driver buffers have own allocator and stay in the internal RAM.
+          Allocations before this call (logs, micro SD card) are not moved
+   @param none
+   @return none
+*/
+void System_SetMallocPsramLimit() {
+#if (CONFIG_SPIRAM_USE_MALLOC && !CONFIG_ARDUINO_ISR_IRAM)
+  if (psramFound()) {
+    heap_caps_malloc_extmem_enable(MALLOC_INTERNAL_MAX_SIZE);
+    SystemLog.AddEvent(LogLevel_Info, "malloc/new memory: PSRAM for allocations above " + String(MALLOC_INTERNAL_MAX_SIZE) + " B");
+    return;
+  }
+#endif
+  SystemLog.AddEvent(LogLevel_Info, F("malloc/new memory: internal RAM"));
 }
 
 /**

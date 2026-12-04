@@ -243,6 +243,31 @@ String SocketIoComm::GetAckText(int32_t i_code) {
 }
 
 /**
+ * @brief Binary data of the received message as the hex text for the log, max. SOCKETIO_LOG_DATA_MAX_LEN B.
+ *        The token is masked. The text buffer is in PSRAM, the stack of the task is small
+ *
+ * @param const uint8_t * - binary data, NULL = without binary data
+ * @param size_t - data length
+ * @return String - hex text
+ */
+String SocketIoComm::GetDataText(const uint8_t *i_data, size_t i_length) {
+  if ((NULL == i_data) || (0 == i_length)) {
+    return F("none");
+  }
+
+  size_t size = (SOCKETIO_LOG_DATA_MAX_LEN * 3) + 5;
+  char *text = (char *)heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (NULL == text) {
+    return F("no memory");
+  }
+
+  SioHexText(i_data, i_length, AuthToken.c_str(), text, size);
+  String ret = String(text);
+  heap_caps_free(text);
+  return ret;
+}
+
+/**
  * @brief Send the authentication message: token and fingerprint
  *
  * @param none
@@ -485,13 +510,20 @@ bool SocketIoComm::SendProtocolInfo() {
 }
 
 /**
- * @brief Send the acknowledgment to the server, when the received packet has the acknowledgment id
+ * @brief Send the acknowledgment to the server, when the received packet has the acknowledgment id. The refused message
+ *        is logged with its data at every log level, for the analysis
  *
  * @param const SioPacket * - received packet
+ * @param const uint8_t * - binary data of the received packet, NULL = without binary data
+ * @param size_t - data length
  * @param int32_t - code
  * @return none
  */
-void SocketIoComm::SendAck(const SioPacket *i_packet, int32_t i_code) {
+void SocketIoComm::SendAck(const SioPacket *i_packet, const uint8_t *i_data, size_t i_length, int32_t i_code) {
+  if (SOCKETIO_ACK_OK != i_code) {
+    SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: refused " + String(i_packet->Event) + ", id: " + String(i_packet->AckId) + ", ack: " + String(i_code) + ", size: " + String(i_length) + " B, data: " + GetDataText(i_data, i_length));
+  }
+
   if (i_packet->AckId < 0) {
     return;
   }
@@ -597,7 +629,10 @@ void SocketIoComm::HandleAck(const SioPacket *i_packet) {
  * @return none
  */
 void SocketIoComm::HandleEvent(const SioPacket *i_packet, const uint8_t *i_data, size_t i_length) {
-  SystemLog.AddEvent(LogLevel_Verbose, "Socket.IO: received " + String(i_packet->Event) + ", id: " + String(i_packet->AckId) + ", size: " + String(i_length) + " B");
+  /* the data only for the log level verbose, the hex text is in the internal RAM of the log message */
+  if (SystemLog.GetLogLevel() >= LogLevel_Verbose) {
+    SystemLog.AddEvent(LogLevel_Verbose, "Socket.IO: received " + String(i_packet->Event) + ", id: " + String(i_packet->AckId) + ", size: " + String(i_length) + " B, data: " + GetDataText(i_data, i_length));
+  }
 
   if (0 == strcmp(i_packet->Event, SOCKETIO_EVENT_TRIGGER)) {
     HandleTrigger(i_packet, i_data, i_length);
@@ -605,7 +640,7 @@ void SocketIoComm::HandleEvent(const SioPacket *i_packet, const uint8_t *i_data,
     HandleConfiguration(i_packet, i_data, i_length);
   } else {
     SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: unsupported event: "), String(i_packet->Event));
-    SendAck(i_packet, SOCKETIO_ACK_ERROR_CAMERA_UNSUPPORTED_FEATURE);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_ERROR_CAMERA_UNSUPPORTED_FEATURE);
   }
 }
 
@@ -621,7 +656,7 @@ void SocketIoComm::HandleEvent(const SioPacket *i_packet, const uint8_t *i_data,
 void SocketIoComm::HandleTrigger(const SioPacket *i_packet, const uint8_t *i_data, size_t i_length) {
   if (NULL == i_data) {
     SystemLog.AddEvent(LogLevel_Warning, F("Socket.IO: trigger without binary data"));
-    SendAck(i_packet, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
     return;
   }
 
@@ -633,7 +668,7 @@ void SocketIoComm::HandleTrigger(const SioPacket *i_packet, const uint8_t *i_dat
   if (false == pb_decode(&stream, camera_protocol_CameraTrigger_fields, &msg)) {
     SystemLog.AddEvent(LogLevel_Warning, F("Socket.IO: decoding of trigger failed: "), String(PB_GET_ERROR(&stream)));
     RequestId[0] = '\0';
-    SendAck(i_packet, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
     return;
   }
 
@@ -693,13 +728,13 @@ void SocketIoComm::HandleTrigger(const SioPacket *i_packet, const uint8_t *i_dat
 
   if (false == handled) {
     SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: unsupported trigger"));
-    SendAck(i_packet, SOCKETIO_ACK_ERROR_CAMERA_UNSUPPORTED_FEATURE);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_ERROR_CAMERA_UNSUPPORTED_FEATURE);
   } else if (SOCKETIO_ACK_OK != ack) {
-    SendAck(i_packet, ack);
+    SendAck(i_packet, i_data, i_length, ack);
   } else if (true == failed) {
-    SendAck(i_packet, SOCKETIO_ACK_UNKNOWN);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_UNKNOWN);
   } else {
-    SendAck(i_packet, SOCKETIO_ACK_OK);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_OK);
   }
 
   RequestId[0] = '\0';
@@ -738,7 +773,11 @@ static bool SocketIoComm_HasSnapshotInterval(const camera_protocol_ServerToCamer
 }
 
 static bool SocketIoComm_HasTimelapseInterval(const camera_protocol_ServerToCamera *i_msg) {
-  return (true == i_msg->has_timelapse) && (0 != i_msg->timelapse.interval);
+  return 0 != SioTimelapseInterval(i_msg);
+}
+
+static bool SocketIoComm_HasJobName(const camera_protocol_ServerToCamera *i_msg, const char *i_job_name) {
+  return (true == i_msg->has_control) && ('\0' != i_job_name[0]);
 }
 
 static bool SocketIoComm_HasLogs(const camera_protocol_ServerToCamera *i_msg) {
@@ -759,7 +798,8 @@ static bool SocketIoComm_HasVideoQuality(const camera_protocol_ServerToCamera *i
 
 /**
  * @brief Configuration from the server: camera name (mDNS record), light, flash, image rotation, snapshot interval,
- *        timelapse interval, log level, photo quality and resolution. The configuration is changed only when all values are valid
+ *        timelapse interval, log level, photo quality and resolution. The configuration is changed only when all values are valid.
+ *        The printing job name (sent after the timelapse is enabled) is only logged
  *
  * @param const SioPacket * - packet
  * @param const uint8_t * - protobuf ServerToCamera
@@ -769,26 +809,33 @@ static bool SocketIoComm_HasVideoQuality(const camera_protocol_ServerToCamera *i
 void SocketIoComm::HandleConfiguration(const SioPacket *i_packet, const uint8_t *i_data, size_t i_length) {
   if (NULL == i_data) {
     SystemLog.AddEvent(LogLevel_Warning, F("Socket.IO: configuration without binary data"));
-    SendAck(i_packet, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
     return;
   }
 
   char camera_name[SOCKETIO_CONFIG_STRING_MAX_LEN];
   SioPbStringBuffer camera_name_buffer = { camera_name, sizeof(camera_name) };
+  char job_name[SOCKETIO_CONFIG_STRING_MAX_LEN];
+  SioPbStringBuffer job_name_buffer = { job_name, sizeof(job_name) };
   camera_protocol_ServerToCamera msg = camera_protocol_ServerToCamera_init_zero;
   SioPbSetDecodeString(&msg.system.camera_name, &camera_name_buffer);
+  /* only for the log, the longer name is truncated */
+  SioPbSetDecodeStringTrunc(&msg.control.printing_job_name, &job_name_buffer);
 
   pb_istream_t stream = pb_istream_from_buffer(i_data, i_length);
   if (false == pb_decode(&stream, camera_protocol_ServerToCamera_fields, &msg)) {
     SystemLog.AddEvent(LogLevel_Warning, F("Socket.IO: decoding of configuration failed: "), String(PB_GET_ERROR(&stream)));
-    SendAck(i_packet, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
+    SendAck(i_packet, i_data, i_length, SOCKETIO_ACK_ERROR_DECODE_MESSAGE);
     return;
   }
 
-  int32_t ack = CheckConfiguration(&msg, camera_name);
+  int32_t ack = CheckConfiguration(&msg, camera_name, job_name);
   if (SOCKETIO_ACK_OK == ack) {
     if (true == SocketIoComm_HasCameraName(&msg, camera_name)) {
       SetCameraName(camera_name);
+    }
+    if (true == SocketIoComm_HasJobName(&msg, job_name)) {
+      SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: printing job name: "), String(job_name));
     }
     if ((true == SocketIoComm_HasLight(&msg)) || (true == SocketIoComm_HasFlash(&msg))) {
       SetLightFlash(&msg.control);
@@ -798,7 +845,7 @@ void SocketIoComm::HandleConfiguration(const SioPacket *i_packet, const uint8_t 
     }
     /* snapshot and timelapse interval are one value on the ESP32, in one message they are the same (CheckConfiguration) */
     if ((true == SocketIoComm_HasSnapshotInterval(&msg)) || (true == SocketIoComm_HasTimelapseInterval(&msg))) {
-      SetSnapshotInterval((true == SocketIoComm_HasSnapshotInterval(&msg)) ? msg.control.snapshot_interval : msg.timelapse.interval);
+      SetSnapshotInterval((true == SocketIoComm_HasSnapshotInterval(&msg)) ? msg.control.snapshot_interval : SioTimelapseInterval(&msg));
     }
     if (true == SocketIoComm_HasLogs(&msg)) {
       SetLogLevel(msg.logs.level);
@@ -815,7 +862,7 @@ void SocketIoComm::HandleConfiguration(const SioPacket *i_packet, const uint8_t 
     }
   }
 
-  SendAck(i_packet, ack);
+  SendAck(i_packet, i_data, i_length, ack);
 }
 
 /**
@@ -823,10 +870,12 @@ void SocketIoComm::HandleConfiguration(const SioPacket *i_packet, const uint8_t 
  *
  * @param const camera_protocol_ServerToCamera * - configuration
  * @param const char * - camera name, empty = not in the configuration
+ * @param const char * - printing job name, empty = not in the configuration
  * @return int32_t - acknowledgment code
  */
-int32_t SocketIoComm::CheckConfiguration(const camera_protocol_ServerToCamera *i_msg, const char *i_name) {
+int32_t SocketIoComm::CheckConfiguration(const camera_protocol_ServerToCamera *i_msg, const char *i_name, const char *i_job_name) {
   bool name = SocketIoComm_HasCameraName(i_msg, i_name);
+  bool job_name = SocketIoComm_HasJobName(i_msg, i_job_name);
   bool light = SocketIoComm_HasLight(i_msg);
   bool flash = SocketIoComm_HasFlash(i_msg);
   bool rotation = SocketIoComm_HasRotation(i_msg);
@@ -837,8 +886,8 @@ int32_t SocketIoComm::CheckConfiguration(const camera_protocol_ServerToCamera *i
   bool image_resolution = SocketIoComm_HasImageResolution(i_msg);
   bool video_quality = SocketIoComm_HasVideoQuality(i_msg);
 
-  if ((false == name) && (false == light) && (false == flash) && (false == rotation) && (false == snapshot) && (false == timelapse) && (false == logs) &&
-      (false == quality) && (false == image_resolution) && (false == video_quality)) {
+  if ((false == name) && (false == job_name) && (false == light) && (false == flash) && (false == rotation) && (false == snapshot) && (false == timelapse) &&
+      (false == logs) && (false == quality) && (false == image_resolution) && (false == video_quality)) {
     SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: unsupported configuration"));
     return SOCKETIO_ACK_ERROR_CAMERA_UNSUPPORTED_FEATURE;
   }
@@ -876,12 +925,12 @@ int32_t SocketIoComm::CheckConfiguration(const camera_protocol_ServerToCamera *i
 
   if ((true == snapshot) || (true == timelapse)) {
     /* 0 = not in the configuration */
-    SioControlCheck check = SioCheckInterval((true == snapshot) ? i_msg->control.snapshot_interval : 0, (true == timelapse) ? i_msg->timelapse.interval : 0, REFRESH_INTERVAL_MIN, REFRESH_INTERVAL_MAX);
+    SioControlCheck check = SioCheckInterval((true == snapshot) ? i_msg->control.snapshot_interval : 0, SioTimelapseInterval(i_msg), REFRESH_INTERVAL_MIN, REFRESH_INTERVAL_MAX);
     if (SIO_CONTROL_CONFLICT == check) {
-      SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: snapshot interval " + String(i_msg->control.snapshot_interval) + " s and timelapse interval " + String(i_msg->timelapse.interval) + " s must be the same");
+      SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: snapshot interval " + String(i_msg->control.snapshot_interval) + " s and timelapse interval " + String(SioTimelapseInterval(i_msg)) + " s must be the same");
       return SOCKETIO_ACK_ERROR_CAMERA_INVALID_COMMAND;
     } else if (SIO_CONTROL_INVALID_VALUE == check) {
-      SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: invalid snapshot or timelapse interval, " + String(REFRESH_INTERVAL_MIN) + "-" + String(REFRESH_INTERVAL_MAX) + " s: " + String(i_msg->control.snapshot_interval) + ", " + String(i_msg->timelapse.interval));
+      SystemLog.AddEvent(LogLevel_Warning, "Socket.IO: invalid snapshot or timelapse interval, " + String(REFRESH_INTERVAL_MIN) + "-" + String(REFRESH_INTERVAL_MAX) + " s: " + String(i_msg->control.snapshot_interval) + ", " + String(SioTimelapseInterval(i_msg)));
       return SOCKETIO_ACK_ERROR_CAMERA_FAILED_TO_SAVE_CONFIG;
     }
   }

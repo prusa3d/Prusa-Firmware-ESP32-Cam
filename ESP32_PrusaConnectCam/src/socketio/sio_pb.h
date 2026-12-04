@@ -38,6 +38,8 @@ bool SioPbEncodeString(pb_ostream_t *, const pb_field_t *, void *const *);
 bool SioPbDecodeString(pb_istream_t *, const pb_field_t *, void **);
 void SioPbSetEncodeString(pb_callback_t *, const char *);
 void SioPbSetDecodeString(pb_callback_t *, SioPbStringBuffer *);
+bool SioPbDecodeStringTrunc(pb_istream_t *, const pb_field_t *, void **);
+void SioPbSetDecodeStringTrunc(pb_callback_t *, SioPbStringBuffer *);
 bool SioPbEncodeResolutions(pb_ostream_t *, const pb_field_t *, void *const *);
 void SioPbSetEncodeResolutions(pb_callback_t *, const SioPbResolutionList *);
 

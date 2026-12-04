@@ -88,6 +88,21 @@ SioControlCheck SioCheckInterval(uint32_t i_snapshot, uint32_t i_timelapse, uint
 }
 
 /**
+ * @brief Timelapse interval from the configuration. Prusa Connect sends it in the top-level timelapse_interval (2),
+ *        the interval in the message timelapse (9) has the priority
+ *
+ * @param const camera_protocol_ServerToCamera * - configuration
+ * @return uint32_t - timelapse interval [s], 0 = not in the configuration
+ */
+uint32_t SioTimelapseInterval(const camera_protocol_ServerToCamera *i_msg) {
+  if ((true == i_msg->has_timelapse) && (0 != i_msg->timelapse.interval)) {
+    return i_msg->timelapse.interval;
+  }
+
+  return i_msg->timelapse_interval;
+}
+
+/**
  * @brief Check the timelapse enable/disable from the server. The timelapse can be enabled only with the micro SD card
  *
  * @param camera_protocol_BooleanState - timelapse enable, INVALID = not set

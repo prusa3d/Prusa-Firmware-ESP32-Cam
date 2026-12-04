@@ -34,6 +34,7 @@ enum SioControlCheck {
 
 SioControlCheck SioCheckLightFlash(camera_protocol_BooleanState, const camera_protocol_CameraFlashSettings *, uint32_t, uint32_t);
 SioControlCheck SioCheckInterval(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t SioTimelapseInterval(const camera_protocol_ServerToCamera *);
 SioControlCheck SioCheckTimelapseEnable(camera_protocol_BooleanState, bool, bool);
 SioControlCheck SioCheckLogs(camera_protocol_BooleanState, camera_protocol_LogLevel);
 uint8_t SioRotationToExif(camera_protocol_ImageRotation);

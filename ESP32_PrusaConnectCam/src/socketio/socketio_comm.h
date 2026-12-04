@@ -93,19 +93,20 @@ private:
   uint32_t GetReconnectInterval();
   String GetFeaturesJson();
   String GetAckText(int32_t);
+  String GetDataText(const uint8_t *, size_t);
 
   void SendAuthentication();
   int32_t SendMessage(const char *, const pb_msgdesc_t *, const void *);
   bool SendStatus();
   bool SendFeatures();
   bool SendProtocolInfo();
-  void SendAck(const SioPacket *, int32_t);
+  void SendAck(const SioPacket *, const uint8_t *, size_t, int32_t);
 
   void HandleAck(const SioPacket *);
   void HandleEvent(const SioPacket *, const uint8_t *, size_t);
   void HandleTrigger(const SioPacket *, const uint8_t *, size_t);
   void HandleConfiguration(const SioPacket *, const uint8_t *, size_t);
-  int32_t CheckConfiguration(const camera_protocol_ServerToCamera *, const char *);
+  int32_t CheckConfiguration(const camera_protocol_ServerToCamera *, const char *, const char *);
   void SetCameraName(const char *);
   void SetLightFlash(const camera_protocol_CameraControl *);
   void SetImageRotation(camera_protocol_ImageRotation);

@@ -64,6 +64,7 @@ void System_Init();
 void System_LoadCfg();
 bool System_CheckIfPsramIsUsed();
 void System_SetMbedtlsMemoryAlloc();
+void System_SetMallocPsramLimit();
 void *System_MbedtlsCalloc(size_t, size_t);
 void System_MbedtlsFree(void *);
 void System_Main();
