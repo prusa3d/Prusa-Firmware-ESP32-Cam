@@ -45,6 +45,8 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define REFRESH_INTERVAL_MAX        240                     ///< maximum refresh interval for sending photo to prusa connect [s]
 #define HOST_RESPONSE_TIMEOUT       10000                   ///< timeout for response from prusa connect [ms]
 #define TLS_HANDSHAKE_TIMEOUT       20                      ///< TLS handshake timeout [s]. Default in the core is 120 s, longer than WDG_TIMEOUT. Photo capture + handshake must be shorter than WDG_TIMEOUT
+#define HOST_SOCKET_TIMEOUT         5000                    ///< TCP connect and max wait for the progress of one write to prusa connect [ms]. Default in the core is 30000, client.setTimeout() does not change it
+#define PHOTO_SEND_TIMEOUT          20000                   ///< max time for sending the photo data to prusa connect [ms]. Sending + one write (HOST_SOCKET_TIMEOUT) must be shorter than WDG_TIMEOUT
 
 /* -------------- STATUS LED CFG ----------------*/
 #define STATUS_LED_ON_DURATION      100                     ///< time for blink status LED when is module in the ON state [ms]

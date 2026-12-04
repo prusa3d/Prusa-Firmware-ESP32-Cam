@@ -102,6 +102,8 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
     client.setCACert(root_CAs);
     //client.setInsecure();
     client.setTimeout(1000);
+    /* socket timeout (TCP connect, wait for the progress of a write), setTimeout() sets only the timeout of the Stream */
+    client.setConnectionTimeout(HOST_SOCKET_TIMEOUT);
     client.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT);
     client.setNoDelay(true);
 
@@ -139,6 +141,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
       /* sending photo */
       if (SendPhoto == i_data_type) {
         log->AddEvent(LogLevel_Verbose, F("Sendig photo"));
+        unsigned long SendStartTime = millis();
 
         /* get photo buffer */
         bool SendWithExif = false;
@@ -166,6 +169,14 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
 
         /* sending photo. <= also sends the last fragment, when the photo size is a multiple of PHOTO_FRAGMENT_SIZE */
         for (size_t i = 0; i < fbLen; i += PHOTO_FRAGMENT_SIZE) {
+          /* slow connection: the upload ends with error before the task watchdog restarts the MCU */
+          if ((millis() - SendStartTime) > PHOTO_SEND_TIMEOUT) {
+            BackendReceivedStatus = F("PHOTO SENDING TIMEOUT!");
+            log->AddEvent(LogLevel_Error, "ERROR SEND DATA TO SERVER! TIMEOUT! Sent: " + String(sendet_data) + "/" + String(i_data_length) + " bytes");
+            client.stop();
+            return false;
+          }
+
           if ((i + PHOTO_FRAGMENT_SIZE) <= fbLen) {
             sendet_data += client.write(fbBuf, PHOTO_FRAGMENT_SIZE);
             fbBuf += PHOTO_FRAGMENT_SIZE;
@@ -200,7 +211,8 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         client.stop();
         return false;
       }
-      //esp_task_wdt_reset();
+      /* sending is limited by PHOTO_SEND_TIMEOUT, reading of the response by HOST_RESPONSE_TIMEOUT */
+      esp_task_wdt_reset();
 
       /* read response from server */
       String response = "";
