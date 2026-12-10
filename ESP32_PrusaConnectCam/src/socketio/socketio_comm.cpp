@@ -133,8 +133,10 @@ void SocketIoComm::Start(const String &i_token) {
   RequestId[0] = '\0';
 
   SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: connecting to "), String(SOCKETIO_SERVER_HOST) + ":" + String(SOCKETIO_SERVER_PORT));
-  /* interval between the failed attempts. The first attempt is immediately, begin resets the time of the last fail */
-  Client.setReconnectInterval(GetReconnectInterval());
+  /* the first attempt immediately. Begin sets the time of the last fail to 0 and the library waits until millis() is greater than
+     the reconnect interval, the random interval delayed the first connection after the MCU start by 30-90 s.
+     The random interval for the next attempt is set in ClientEvent() after the failed connection or the disconnection */
+  Client.setReconnectInterval(0);
   Client.Begin(SOCKETIO_SERVER_HOST, SOCKETIO_SERVER_PORT, SOCKETIO_SERVER_URL, SOCKETIO_SERVER_TLS, root_CAs);
   Started = true;
   SetStatus(SOCKETIO_STATUS_CONNECTING, 0);
