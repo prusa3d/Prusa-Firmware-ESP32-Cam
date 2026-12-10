@@ -233,6 +233,8 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
 
         } else {
           response = client.readStringUntil('\n');
+          /* the response to the info contains the token, it is masked in the log */
+          response.replace(Token, log->MaskSensitiveData(Token));
           fullResponse += response;
           log->AddEvent(LogLevel_Verbose, response.c_str());
 
