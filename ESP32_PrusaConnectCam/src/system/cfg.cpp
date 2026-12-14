@@ -461,12 +461,12 @@ String Configuration::LoadIpAddress(uint16_t address) {
 
 /**
    @info save refresh interval to eeprom
-   @param uint8_t - refresh interval
+   @param uint16_t - refresh interval [s]
    @return none
 */
-void Configuration::SaveRefreshInterval(uint8_t i_interval) {
+void Configuration::SaveRefreshInterval(uint16_t i_interval) {
   Log->AddEvent(LogLevel_Verbose, F("Save RefreshInterval: "), String(i_interval));
-  SaveUint8(EEPROM_ADDR_REFRESH_INTERVAL_START, i_interval);
+  SaveUint16(EEPROM_ADDR_REFRESH_INTERVAL_U16_START, i_interval);
 }
 
 /**
@@ -943,12 +943,20 @@ void Configuration::SaveWifiEapPassword(String i_data) {
 }
 
 /**
-   @info load refresh interval from eeprom 
+   @info load refresh interval from eeprom. After the FW update from FW 1.1.3 and older (1 byte interval) is the new item 0xFFFF,
+         then the interval from the old 1 byte item is used, or the factory value, and it is saved to the new item
    @param none
-   @return uint8_t - refresh interval
+   @return uint16_t - refresh interval [s]
 */
-uint8_t Configuration::LoadRefreshInterval() {
-  uint8_t ret = EEPROM.read(EEPROM_ADDR_REFRESH_INTERVAL_START);
+uint16_t Configuration::LoadRefreshInterval() {
+  uint16_t ret = LoadUint16(EEPROM_ADDR_REFRESH_INTERVAL_U16_START);
+
+  if ((ret < REFRESH_INTERVAL_MIN) || (ret > REFRESH_INTERVAL_MAX)) {
+    uint16_t old = EEPROM.read(EEPROM_ADDR_REFRESH_INTERVAL_START);
+    Log->AddEvent(LogLevel_Warning, F("Refresh interval not valid: "), String(ret) + ", old value: " + String(old));
+    ret = ((old >= REFRESH_INTERVAL_MIN) && (old <= REFRESH_INTERVAL_MAX)) ? old : FACTORY_CFG_PHOTO_REFRESH_INTERVAL;
+    SaveRefreshInterval(ret);
+  }
   Log->AddEvent(LogLevel_Info, F("Refresh interval: "), String(ret));
 
   return ret;

@@ -42,10 +42,10 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define HOST_URL_CAM_PATH           "/c/snapshot"           ///< path for sending photo to prusa connect
 #define HOST_URL_INFO_PATH          "/c/info"               ///< path for sending info to prusa connect
 #define REFRESH_INTERVAL_MIN        10                      ///< minimum refresh interval for sending photo to prusa connect [s]
-#define REFRESH_INTERVAL_MAX        240                     ///< maximum refresh interval for sending photo to prusa connect [s]
+#define REFRESH_INTERVAL_MAX        600                     ///< maximum refresh interval for sending photo to prusa connect [s]
 #define HOST_RESPONSE_TIMEOUT       10000                   ///< timeout for response from prusa connect [ms]
 #define TLS_HANDSHAKE_TIMEOUT       20                      ///< TLS handshake timeout [s]. Default in the core is 120 s, longer than WDG_TIMEOUT. Photo capture + handshake must be shorter than WDG_TIMEOUT
-#define HOST_SOCKET_TIMEOUT         5000                    ///< TCP connect and max wait for the progress of one write to prusa connect [ms]. Default in the core is 30000, client.setTimeout() does not change it
+#define HOST_SOCKET_TIMEOUT         5000                    ///< TCP connect and max wait for the progress of one write to prusa connect and to OTA server (check of the new version) [ms]. Default in the core is 30000, client.setTimeout() does not change it
 #define PHOTO_SEND_TIMEOUT          20000                   ///< max time for sending the photo data to prusa connect [ms]. Sending + one write (HOST_SOCKET_TIMEOUT) must be shorter than WDG_TIMEOUT
 
 /* -------------- STATUS LED CFG ----------------*/
@@ -215,7 +215,7 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define SECOND_TO_MILISECOND                  1000              ///< constant for convert ms to second
 
 /* ---------------- EEPROM CFG ------------------*/
-#define EEPROM_ADDR_REFRESH_INTERVAL_START        0   ///< whre is stored first byte from refresh data
+#define EEPROM_ADDR_REFRESH_INTERVAL_START        0   ///< whre is stored first byte from refresh data. 1 byte refresh interval up to FW 1.1.3, from FW 1.1.4 read only once after the FW update (EEPROM_ADDR_REFRESH_INTERVAL_U16_START)
 #define EEPROM_ADDR_REFRESH_INTERVAL_LENGTH       1   ///< how long is the refresh data variable stored in the eeprom [bytes]
 
 #define EEPROM_ADDR_FINGERPRINT_START             (EEPROM_ADDR_REFRESH_INTERVAL_START + EEPROM_ADDR_REFRESH_INTERVAL_LENGTH)    ///< where is stored first byte from refresh interval
@@ -362,6 +362,9 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define EEPROM_ADDR_WIFI_EAP_PASSWORD_START       (EEPROM_ADDR_WIFI_EAP_USERNAME_START + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH)
 #define EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH      65
 
+#define EEPROM_ADDR_REFRESH_INTERVAL_U16_START    (EEPROM_ADDR_WIFI_EAP_PASSWORD_START + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH)  ///< refresh interval up to REFRESH_INTERVAL_MAX, from FW 1.1.4. After the FW update the value is 0xFFFF (new item)
+#define EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH   2                                                                             ///< how long is refresh interval [bytes]
+
 #define EEPROM_SIZE (EEPROM_ADDR_REFRESH_INTERVAL_LENGTH + EEPROM_ADDR_FINGERPRINT_LENGTH + EEPROM_ADDR_TOKEN_LENGTH + \
                      EEPROM_ADDR_FRAMESIZE_LENGTH + EEPROM_ADDR_BRIGHTNESS_LENGTH + EEPROM_ADDR_CONTRAST_LENGTH + \
                      EEPROM_ADDR_SATURATION_LENGTH + EEPROM_ADDR_HMIRROR_LENGTH + EEPROM_ADDR_VFLIP_LENGTH + \
@@ -378,7 +381,8 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
                      EEPROM_ADDR_NETWORK_STATIC_IP_LENGTH + EEPROM_ADDR_NETWORK_STATIC_MASK_LENGTH + EEPROM_ADDR_NETWORK_STATIC_GATEWAY_LENGTH + \
                      EEPROM_ADDR_NETWORK_STATIC_DNS_LENGTH + EEPROM_ADDR_IMAGE_ROTATION_LENGTH + EEPROM_ADDR_TIMELAPS_ENABLE_LENGTH + \
                      EEPROM_ADDR_EXT_SENS_ENABLE_LENGTH + EEPROM_ADDR_EXT_SENS_UNIT_LENGTH + EEPROM_ADDR_WIFI_EAP_ENABLE_LENGTH + \
-                     EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH)    ///< how many bits do we need for eeprom memory
+                     EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH + \
+                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)    ///< how many bits do we need for eeprom memory
 
 #endif
 

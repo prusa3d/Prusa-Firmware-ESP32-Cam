@@ -33,7 +33,7 @@ public:
   void CheckResetCfg();
   void SetResetCfgRequest();
 
-  void SaveRefreshInterval(uint8_t);
+  void SaveRefreshInterval(uint16_t);
   void SaveToken(String);
   void SaveFingerprint(String);
   void SavePhotoQuality(uint8_t);
@@ -82,7 +82,7 @@ public:
   void SaveWifiEapUsername(String);
   void SaveWifiEapPassword(String);
 
-  uint8_t LoadRefreshInterval();
+  uint16_t LoadRefreshInterval();
   String LoadToken();
   String LoadFingerprint();
   uint8_t LoadPhotoQuality();

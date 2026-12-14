@@ -284,6 +284,10 @@ void SocketIoComm::SendAuthentication() {
 
   int32_t ack_id = SendMessage(SOCKETIO_EVENT_AUTHENTICATE, camera_protocol_CameraAuthentication_fields, &msg);
   if (ack_id < 0) {
+    /* the connection was lost during the sending, the disconnection event sets the next connection */
+    if (false == Client.isConnected()) {
+      return;
+    }
     SetAuthFailed(F("message not sent"), SOCKETIO_ACK_UNKNOWN);
     return;
   }
@@ -550,6 +554,8 @@ void SocketIoComm::ClientEvent(SioClientEventType i_type, const SioPacket *i_pac
   switch (i_type) {
     case SioClientEvent_Connected:
       SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: connected"));
+      /* the failed authentication of the previous connection does not change the next reconnection interval */
+      AuthFailed = false;
       SetStatus(SOCKETIO_STATUS_AUTHENTICATING, 0);
       SendAuthentication();
       break;
@@ -1064,7 +1070,7 @@ void SocketIoComm::SetSnapshotInterval(uint32_t i_interval) {
   }
 
   SystemLog.AddEvent(LogLevel_Info, "Socket.IO: set snapshot interval: " + String(i_interval) + " s");
-  Connect.SetRefreshInterval((uint8_t)i_interval);
+  Connect.SetRefreshInterval((uint16_t)i_interval);
 }
 
 /**

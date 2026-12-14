@@ -501,9 +501,9 @@ void Server_InitWebServer_Sets() {
     /* set refresh interval */
     if (request->hasParam("refresh")) {
       SystemLog.AddEvent(LogLevel_Verbose, F("Set refresh interval"));
-      uint8_t value = request->getParam("refresh")->value().toInt();
+      long value = request->getParam("refresh")->value().toInt();
       if ((value >= REFRESH_INTERVAL_MIN) && (value <= REFRESH_INTERVAL_MAX)) {
-        Connect.SetRefreshInterval(value);
+        Connect.SetRefreshInterval((uint16_t)value);
         response_msg = MSG_SAVE_OK;
       } else {
         response_msg = "ERROR! Bad value. Minimum is " + String(REFRESH_INTERVAL_MIN) + ", maximum " + String(REFRESH_INTERVAL_MAX) + " second";
@@ -1024,6 +1024,9 @@ void Server_InitWebServer_Update() {
   /* route for firmware update with file */
   server.on(
     "/upload", HTTP_POST, [](AsyncWebServerRequest* request) {
+      if (Server_CheckBasicAuth(request) == false)
+        return;
+
       String string_json = "";
       JsonDocument doc_json;
 
@@ -1046,6 +1049,14 @@ void Server_InitWebServer_Update() {
       request->send(response);
     },
     [](AsyncWebServerRequest* request, String filename, size_t index, uint8_t* data, size_t len, bool final) {
+      /* without the basic auth the data are ignored, the request handler above sends the login request */
+      if ((true == WebBasicAuth.EnableAuth) && (false == request->authenticate(WebBasicAuth.UserName.c_str(), WebBasicAuth.Password.c_str()))) {
+        if (!index) {
+          SystemLog.AddEvent(LogLevel_Warning, F("FW update from file: unauthorized, file ignored: "), filename);
+        }
+        return;
+      }
+
       if (!index) {
         FirmwareUpdate.Processing = true;
         SystemLog.AddEvent(LogLevel_Info, F("Start FW update from file: "), filename);

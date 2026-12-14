@@ -483,10 +483,10 @@ void PrusaConnect::UpdateDeviceInformation() {
 /**
  * @brief Set refresh interval
  *
- * @param uint8_t i_data - refresh interval
+ * @param uint16_t i_data - refresh interval [s]
  * @return none
  */
-void PrusaConnect::SetRefreshInterval(uint8_t i_data) {
+void PrusaConnect::SetRefreshInterval(uint16_t i_data) {
   RefreshInterval = i_data;
   config->SaveRefreshInterval(RefreshInterval);
 }
@@ -603,9 +603,9 @@ void PrusaConnect::SavePhotoToSdCard() {
  * @brief Get refresh interval
  *
  * @param none
- * @return uint8_t - refresh interval
+ * @return uint16_t - refresh interval [s]
  */
-uint8_t PrusaConnect::GetRefreshInterval() {
+uint16_t PrusaConnect::GetRefreshInterval() {
   return RefreshInterval;
 }
 
@@ -700,10 +700,10 @@ void PrusaConnect::IncreaseSendingIntervalCounter() {
 /**
  * @brief Set sending interval counter
  *
- * @param uint8_t i_data - counter
+ * @param uint16_t i_data - counter
  * @return none
  */
-void PrusaConnect::SetSendingIntervalCounter(uint8_t i_data) {
+void PrusaConnect::SetSendingIntervalCounter(uint16_t i_data) {
   SendingIntervalCounter = i_data;
 }
 
@@ -714,9 +714,9 @@ void PrusaConnect::SetSendingIntervalExpired() {
 /**
  * @brief Get sending interval counter
  * 
- * @return uint8_t - counter
+ * @return uint16_t - counter
  */
-uint8_t PrusaConnect::GetSendingIntervalCounter() {
+uint16_t PrusaConnect::GetSendingIntervalCounter() {
   return SendingIntervalCounter;
 }
 

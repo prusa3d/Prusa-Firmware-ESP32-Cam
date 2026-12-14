@@ -253,6 +253,8 @@ void System_CheckNewVersion() {
     WiFiClientSecure client;
     client.setCACert(root_CAs_ota);
     //client.setInsecure();
+    /* TCP connect timeout, default in the core is 30 s. Connect + handshake must be shorter than WDG_TIMEOUT (async_tcp, Task_SystemMain) */
+    client.setConnectionTimeout(HOST_SOCKET_TIMEOUT);
     client.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT);
     FirmwareUpdate.CheckNewVersionFwStatus = F("N/A");
     FirmwareUpdate.NewVersionFw = F("Unknown");

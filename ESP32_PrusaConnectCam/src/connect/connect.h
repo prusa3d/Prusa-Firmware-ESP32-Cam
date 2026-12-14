@@ -32,11 +32,11 @@ class Camera;
 
 class PrusaConnect {
 private:
-  uint8_t RefreshInterval;                        ///< interval for sending photo to backend
+  uint16_t RefreshInterval;                       ///< interval for sending photo to backend [s]
   String BackendReceivedStatus;                   ///< status of backend response
   BackendAvailabilitStatus BackendAvailability;   ///< status of backend availability
   bool SendDeviceInformationToBackend;            ///< flag for sending device information to backend
-  uint8_t SendingIntervalCounter;                 ///< counter for sending interval, represents seconds
+  uint16_t SendingIntervalCounter;                ///< counter for sending interval, represents seconds
   bool EnableTimelapsPhotoSave;                   ///< flag for saving photo to SD card
   String TimelapsLastFileName;                    ///< last timelaps photo name without the index and suffix
   uint16_t TimelapsFileIndex;                     ///< last index of the timelaps photo with the same name
@@ -67,7 +67,7 @@ public:
   bool ProcessHttpResponseCodeBool(int);
   void UpdateDeviceInformation();
 
-  void SetRefreshInterval(uint8_t);
+  void SetRefreshInterval(uint16_t);
   void SetToken(String);
   void SetBackendAvailabilitStatus(BackendAvailabilitStatus);
   void SetPrusaConnectHostname(String);
@@ -78,7 +78,7 @@ public:
   void CertificateDiagnostic();
 #endif
 
-  uint8_t GetRefreshInterval();
+  uint16_t GetRefreshInterval();
   String GetBackendReceivedStatus();
   String GetToken();
   String GetFingerprint();
@@ -88,9 +88,9 @@ public:
   bool GetTimeLapsPhotoSaveStatus();
 
   void IncreaseSendingIntervalCounter();
-  void SetSendingIntervalCounter(uint8_t);
+  void SetSendingIntervalCounter(uint16_t);
   void SetSendingIntervalExpired();
-  uint8_t GetSendingIntervalCounter();
+  uint16_t GetSendingIntervalCounter();
   bool CheckSendingIntervalExpired();
 };
 

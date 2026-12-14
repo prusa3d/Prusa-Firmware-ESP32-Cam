@@ -56,6 +56,8 @@
 # 4. AsyncTCP 3.6.1
 # 5. ESPAsyncWebServer 3.12.1
 # 6. DHTNEW 0.5.5
+# 7. WebSockets 2.7.2 (Links2004, Socket.IO client for Prusa Connect)
+# The nanopb 0.4.9.3 runtime (protobuf) is included in the sketch (ESP32_PrusaConnectCam/src/nanopb), it is not installed.
 
 # ---------------------------------------------
 # Setup Instructions:
