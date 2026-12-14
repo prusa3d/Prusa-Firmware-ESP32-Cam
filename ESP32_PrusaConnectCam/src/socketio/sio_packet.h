@@ -35,7 +35,7 @@ enum SioPacketType {
  */
 struct SioPacket {
   SioPacketType Type;                      ///< packet type
-  int32_t AckId;                           ///< acknowledgment id, -1 = packet without acknowledgment id
+  int64_t AckId;                           ///< acknowledgment id, -1 = packet without acknowledgment id. From the server up to 2^53 - 1 (one counter for all cameras)
   int32_t AckCode;                         ///< first number in the acknowledgment data, -1 = not a number
   uint8_t Attachments;                     ///< count of the binary attachments (binary event)
   char Event[SIO_EVENT_NAME_MAX_LEN + 1];  ///< event name (event, binary event)
@@ -43,7 +43,7 @@ struct SioPacket {
 
 bool SioParseMessage(const char *, size_t, SioPacket *);
 size_t SioBuildBinaryEventHeader(char *, size_t, const char *, int32_t);
-size_t SioBuildAck(char *, size_t, int32_t, int32_t);
+size_t SioBuildAck(char *, size_t, int64_t, int32_t);
 size_t SioHexText(const uint8_t *, size_t, const char *, char *, size_t);
 
 /* EOF */

@@ -57,7 +57,7 @@ public:
   void Loop();
   void RequestDisconnect();
   int32_t SendBinaryEvent(const char *, const uint8_t *, size_t);
-  bool SendAck(int32_t, int32_t);
+  bool SendAck(int64_t, int32_t);
 };
 
 /* EOF */

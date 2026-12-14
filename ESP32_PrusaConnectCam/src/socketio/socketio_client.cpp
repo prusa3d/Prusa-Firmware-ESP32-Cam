@@ -126,15 +126,16 @@ int32_t SioClient::SendBinaryEvent(const char *i_event, const uint8_t *i_data, s
 /**
  * @brief Send the acknowledgment with the code to the server
  *
- * @param int32_t - acknowledgment id from the received packet
+ * @param int64_t - acknowledgment id from the received packet
  * @param int32_t - code
  * @return bool - true = sent
  */
-bool SioClient::SendAck(int32_t i_ack_id, int32_t i_code) {
+bool SioClient::SendAck(int64_t i_ack_id, int32_t i_code) {
   if (false == isConnected()) {
     return false;
   }
 
+  /* the longest ack "43" + id 2^53 - 1 (16 digits) + "[" + code -2147483648 + "]" = 31 B + NUL */
   char ack[32];
   size_t len = SioBuildAck(ack, sizeof(ack), i_ack_id, i_code);
   if (0 == len) {

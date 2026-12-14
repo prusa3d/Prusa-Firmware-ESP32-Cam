@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SIO_ACK_ID_MAX 99999999  ///< maximum acknowledgment id and code in the received packet
+#define SIO_ACK_ID_MAX 9007199254740991LL  ///< maximum number in the received packet: 2^53 - 1, the biggest integer of the JavaScript number on the server. The server has one acknowledgment id counter for all cameras
 
 /**
  * @brief Parse the decimal number from the payload
@@ -23,18 +23,20 @@
  * @param const char * - payload
  * @param size_t - payload length
  * @param size_t * - position in the payload, moved behind the number
- * @param int32_t * - parsed number
+ * @param int64_t * - parsed number, up to SIO_ACK_ID_MAX
  * @return bool - true = number found
  */
-static bool SioParseNumber(const char *payload, size_t length, size_t *pos, int32_t *number) {
+static bool SioParseNumber(const char *payload, size_t length, size_t *pos, int64_t *number) {
   size_t start = *pos;
-  int32_t value = 0;
+  int64_t value = 0;
 
   while ((*pos < length) && (payload[*pos] >= '0') && (payload[*pos] <= '9')) {
-    value = (value * 10) + (payload[*pos] - '0');
-    if (value > SIO_ACK_ID_MAX) {
+    int64_t digit = payload[*pos] - '0';
+    /* checked before the multiplication, the value * 10 + digit can not overflow */
+    if (value > ((SIO_ACK_ID_MAX - digit) / 10)) {
       return false;
     }
+    value = (value * 10) + digit;
     (*pos)++;
   }
 
@@ -74,7 +76,7 @@ bool SioParseMessage(const char *payload, size_t length, SioPacket *out) {
 
   /* count of the binary attachments: "<count>-" */
   if ('5' == type) {
-    int32_t attachments = 0;
+    int64_t attachments = 0;
     if ((false == SioParseNumber(payload, length, &pos, &attachments)) || (attachments > 255) || (pos >= length) || ('-' != payload[pos])) {
       return false;
     }
@@ -93,7 +95,7 @@ bool SioParseMessage(const char *payload, size_t length, SioPacket *out) {
   }
 
   /* acknowledgment id */
-  int32_t ack_id = -1;
+  int64_t ack_id = -1;
   if ((pos < length) && (payload[pos] >= '0') && (payload[pos] <= '9')) {
     if (false == SioParseNumber(payload, length, &pos, &ack_id)) {
       return false;
@@ -119,12 +121,12 @@ bool SioParseMessage(const char *payload, size_t length, SioPacket *out) {
         return false;
       }
       pos++;
-      int32_t code = -1;
-      if (false == SioParseNumber(payload, length, &pos, &code)) {
+      int64_t code = -1;
+      if ((false == SioParseNumber(payload, length, &pos, &code)) || (code > INT32_MAX)) {
         code = -1;
       }
       out->AckId = ack_id;
-      out->AckCode = code;
+      out->AckCode = (int32_t)code;
       out->Type = SioPacket_Ack;
       return true;
     }
@@ -193,16 +195,16 @@ size_t SioBuildBinaryEventHeader(char *buf, size_t size, const char *event, int3
  *
  * @param char * - output buffer
  * @param size_t - output buffer size
- * @param int32_t - acknowledgment id from the received packet
+ * @param int64_t - acknowledgment id from the received packet
  * @param int32_t - acknowledgment code
  * @return size_t - packet length, 0 = error (small buffer)
  */
-size_t SioBuildAck(char *buf, size_t size, int32_t ackId, int32_t code) {
+size_t SioBuildAck(char *buf, size_t size, int64_t ackId, int32_t code) {
   if ((NULL == buf) || (0 == size)) {
     return 0;
   }
 
-  int len = snprintf(buf, size, "43%ld[%ld]", (long)ackId, (long)code);
+  int len = snprintf(buf, size, "43%lld[%ld]", (long long)ackId, (long)code);
   if ((len < 0) || ((size_t)len >= size)) {
     buf[0] = '\0';
     return 0;
