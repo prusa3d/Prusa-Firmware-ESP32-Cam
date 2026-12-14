@@ -416,10 +416,10 @@ bool SocketIoComm::SendStatus() {
   msg.system.logs.enable = camera_protocol_BooleanState_ENABLE;
   msg.system.logs.level = SioLogLevelToPb(SystemLog.GetLogLevel());
 
-  /* the camera sends the photo to Prusa Connect always, the upload can not be disabled */
+  /* sending the photo to Prusa Connect in the interval, disabled from the server (trigger set_snapshot_enable) */
   msg.has_control = true;
   msg.control.snapshot_interval = Connect.GetRefreshInterval();
-  msg.control.snapshot_enable = camera_protocol_BooleanState_ENABLE;
+  msg.control.snapshot_enable = (true == Connect.GetSnapshotUploadEnable()) ? camera_protocol_BooleanState_ENABLE : camera_protocol_BooleanState_DISABLE;
 
   /* light and flash use the same LED. During the photo with the flash the LED is on, it is not the light */
   if ((true == SOCKETIO_FEATURES_SET_LIGHTS) || (true == SOCKETIO_FEATURES_SET_FLASH)) {
@@ -688,6 +688,20 @@ void SocketIoComm::HandleTrigger(const SioPacket *i_packet, const uint8_t *i_dat
   if (camera_protocol_BooleanState_INVALID != msg.set_timelapse_enable) {
     handled = true;
     ack = SetTimelapse(msg.set_timelapse_enable);
+  }
+
+  /* sending the photo to Prusa Connect in the interval, only in RAM, the same as Prusa-Cam. Before the status, the status in the same trigger has the new state */
+  if (camera_protocol_BooleanState_INVALID != msg.set_snapshot_enable) {
+    handled = true;
+    if ((camera_protocol_BooleanState_ENABLE == msg.set_snapshot_enable) || (camera_protocol_BooleanState_DISABLE == msg.set_snapshot_enable)) {
+      SystemLog.AddEvent(LogLevel_Info, F("Socket.IO: trigger set_snapshot_enable: "), String(msg.set_snapshot_enable));
+      Connect.SetSnapshotUploadEnable(camera_protocol_BooleanState_ENABLE == msg.set_snapshot_enable);
+    } else {
+      SystemLog.AddEvent(LogLevel_Warning, F("Socket.IO: invalid snapshot enable: "), String(msg.set_snapshot_enable));
+      if (SOCKETIO_ACK_OK == ack) {
+        ack = SOCKETIO_ACK_ERROR_CAMERA_FAILED_TO_SAVE_CONFIG;
+      }
+    }
   }
 
   if (camera_protocol_BooleanState_ENABLE == msg.get_status) {
@@ -1058,7 +1072,8 @@ void SocketIoComm::SetImageRotation(camera_protocol_ImageRotation i_rotation) {
 
 /**
  * @brief Set the interval of sending the photo to Prusa Connect from the server, the same as on the web page. It is saved to EEPROM.
- *        The timelapse photo is saved with every sent photo, it is also the timelapse interval
+ *        The timelapse photo is saved with every sent photo, it is also the timelapse interval.
+ *        The interval enables the sending disabled from the server (set_snapshot_enable), also the unchanged interval, the same as Prusa-Cam
  *
  * @param uint32_t - interval [s], checked by CheckConfiguration
  * @return none
@@ -1066,6 +1081,7 @@ void SocketIoComm::SetImageRotation(camera_protocol_ImageRotation i_rotation) {
 void SocketIoComm::SetSnapshotInterval(uint32_t i_interval) {
   if (i_interval == Connect.GetRefreshInterval()) {
     SystemLog.AddEvent(LogLevel_Info, "Socket.IO: snapshot interval unchanged: " + String(i_interval) + " s");
+    Connect.SetSnapshotUploadEnable(true);
     return;
   }
 

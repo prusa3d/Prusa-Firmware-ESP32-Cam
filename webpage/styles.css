@@ -124,6 +124,12 @@ hr {
     color: var(--ink);
     font-weight: 600;
 }
+.upload-off {
+    color: var(--crit);
+}
+.upload-off:empty {
+    display: none;   /* the text only with the photo upload disabled remotely (Prusa Connect, app) */
+}
 .p2 {
     text-align: left;
     font: 600 13px/20px var(--ff);

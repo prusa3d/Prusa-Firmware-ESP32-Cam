@@ -37,6 +37,8 @@ private:
   BackendAvailabilitStatus BackendAvailability;   ///< status of backend availability
   bool SendDeviceInformationToBackend;            ///< flag for sending device information to backend
   uint16_t SendingIntervalCounter;                ///< counter for sending interval, represents seconds
+  bool SnapshotUploadEnable;                      ///< sending photo to backend enabled. Disabled from the server (Socket.IO), only in RAM, after the start enabled
+  bool SnapshotUploadRequest;                     ///< photo requested from the web page or from the server, it is sent also with the disabled sending
   bool EnableTimelapsPhotoSave;                   ///< flag for saving photo to SD card
   String TimelapsLastFileName;                    ///< last timelaps photo name without the index and suffix
   uint16_t TimelapsFileIndex;                     ///< last index of the timelaps photo with the same name
@@ -72,6 +74,7 @@ public:
   void SetBackendAvailabilitStatus(BackendAvailabilitStatus);
   void SetPrusaConnectHostname(String);
   void SetTimeLapsPhotoSaveStatus(bool);
+  void SetSnapshotUploadEnable(bool);
 
   void SavePhotoToSdCard();
 #if (true == CERT_DIAGNOSTIC)
@@ -86,6 +89,7 @@ public:
   BackendAvailabilitStatus GetBackendAvailabilitStatus();
   String CovertBackendAvailabilitStatusToString(BackendAvailabilitStatus);
   bool GetTimeLapsPhotoSaveStatus();
+  bool GetSnapshotUploadEnable();
 
   void IncreaseSendingIntervalCounter();
   void SetSendingIntervalCounter(uint16_t);

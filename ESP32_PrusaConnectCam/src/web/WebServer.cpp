@@ -1219,6 +1219,7 @@ char *Server_GetJsonData() {
   doc_json["token"] = Connect.GetToken();
   doc_json["fingerprint"] = Connect.GetFingerprint();
   doc_json["refreshInterval"] = String(Connect.GetRefreshInterval());
+  doc_json["snapshotUploadStatus"] = (true == Connect.GetSnapshotUploadEnable()) ? "" : "Photo upload disabled remotely";
   doc_json["photoquality"] = String(73 - SystemCamera.GetPhotoQuality());
   doc_json["framesize"] = String(SystemCamera.GetFrameSize());
   doc_json["framesizes"] = SystemCamera.GetFrameSizeSupported();

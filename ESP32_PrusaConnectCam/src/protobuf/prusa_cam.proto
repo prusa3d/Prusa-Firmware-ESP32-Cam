@@ -143,7 +143,7 @@ message CameraControl {
     BooleanState camera_light = 2; 			// Turn on/off light
     CameraFlashSettings camera_flash = 3;   // flash on the ESP32-cam
     CameraMode camera_mode = 4; 			// Auto/Day/Night - for turning on/off IR
-    uint32 snapshot_interval = 5; 			// How often to send a photo to the backend (sec). 255 - off
+    uint32 snapshot_interval = 5; 			// How often to send a photo to the backend (sec).
     uint32 volume = 7;      				// Speaker volume
     BooleanState led = 8;         			// Turn on/off LED on camera
     BooleanState ftp_server = 9;  			// Turn on/off FTP server on camera

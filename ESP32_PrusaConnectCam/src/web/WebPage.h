@@ -46,6 +46,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 		<aside class="side">
 			<img src="saved-photo.jpg" id="photo" data-act="zoom"/>
 			<p class="p1">Trigger interval: <b><span id="refreshInterval" data-bind="refreshInterval"></span>s</b></p>
+			<p class="p1 upload-off" data-bind="snapshotUploadStatus"></p>
 			<div class="shot-actions">
 				<button class="btn" data-act="run" data-url="/action_capture" data-reload="1500">Refresh Snapshot</button>
 				<button class="btn" data-act="run" data-url="/action_send" data-msg="Sending snapshot...">Send snapshot</button>
@@ -466,6 +467,12 @@ hr {
 .p1 b {
     color: var(--ink);
     font-weight: 600;
+}
+.upload-off {
+    color: var(--crit);
+}
+.upload-off:empty {
+    display: none;   /* the text only with the photo upload disabled remotely (Prusa Connect, app) */
 }
 .p2 {
     text-align: left;

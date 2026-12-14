@@ -32,6 +32,8 @@ PrusaConnect::PrusaConnect(Configuration *i_conf, Logs *i_log, Camera *i_camera,
   wifi = i_wifi;
   BackendAvailability = WaitForFirstConnection;
   SendDeviceInformationToBackend = true;
+  SnapshotUploadEnable = true;
+  SnapshotUploadRequest = false;
   TimelapsLastFileName = "";
   TimelapsFileIndex = 0;
 }
@@ -352,13 +354,20 @@ void PrusaConnect::SendInfoToBackend() {
  * @return none
  */
 void PrusaConnect::TakePictureAndSendToBackend() {
+  /* the photo requested from the web page or from the server is sent also with the sending disabled from the server */
+  bool upload = (true == SnapshotUploadEnable) || (true == SnapshotUploadRequest);
+  SnapshotUploadRequest = false;
   camera->CapturePhoto();
 
   /* check if photo was captured */
   if (camera->GetCameraCaptureSuccess() == true) {
 
     /* send photo to backend */
-    SendPhotoToBackend();
+    if (true == upload) {
+      SendPhotoToBackend();
+    } else {
+      log->AddEvent(LogLevel_Info, F("Photo upload is disabled remotely"));
+    }
 
     /* save photo to SD card */
     if (false == camera->GetStreamStatus()) {
@@ -489,6 +498,8 @@ void PrusaConnect::UpdateDeviceInformation() {
 void PrusaConnect::SetRefreshInterval(uint16_t i_data) {
   RefreshInterval = i_data;
   config->SaveRefreshInterval(RefreshInterval);
+  /* the new interval enables the sending disabled from the server, the same as Prusa-Cam */
+  SetSnapshotUploadEnable(true);
 }
 
 /**
@@ -530,6 +541,19 @@ void PrusaConnect::SetPrusaConnectHostname(String i_data) {
 void PrusaConnect::SetTimeLapsPhotoSaveStatus(bool i_data) {
   EnableTimelapsPhotoSave = i_data;
   config->SaveTimeLapseFunctionStatus(EnableTimelapsPhotoSave);
+}
+
+/**
+ * @brief Enable or disable sending the photo to backend in the interval, from the server (Socket.IO). It is not saved to EEPROM,
+ *        after the start is the sending enabled. The photo task takes the photo and saves the timelapse photo also with the disabled sending
+ *
+ * @param bool - enable
+ */
+void PrusaConnect::SetSnapshotUploadEnable(bool i_data) {
+  if (i_data != SnapshotUploadEnable) {
+    log->AddEvent(LogLevel_Info, F("Photo upload to Prusa Connect: "), String((true == i_data) ? "enabled" : "disabled"));
+  }
+  SnapshotUploadEnable = i_data;
 }
 
 /**
@@ -688,6 +712,15 @@ bool PrusaConnect::GetTimeLapsPhotoSaveStatus() {
 }
 
 /**
+ * @brief Get status of sending the photo to backend in the interval
+ *
+ * @return bool - true = enabled, false = disabled from the server
+ */
+bool PrusaConnect::GetSnapshotUploadEnable() {
+  return SnapshotUploadEnable;
+}
+
+/**
  * @brief Increase sending interval counter
  *
  * @param none
@@ -708,6 +741,7 @@ void PrusaConnect::SetSendingIntervalCounter(uint16_t i_data) {
 }
 
 void PrusaConnect::SetSendingIntervalExpired() {
+  SnapshotUploadRequest = true;
   SendingIntervalCounter = RefreshInterval;
 }
 

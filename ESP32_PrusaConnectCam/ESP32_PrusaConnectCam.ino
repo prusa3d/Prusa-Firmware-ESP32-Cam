@@ -9,10 +9,10 @@
    This project uses other libraries. It is necessary to install them in the arduino IDE.
    - Library           - License  - Version - Link
    - ESPAsyncWebServer - LGPL 3.0 - 3.12.1  - https://github.com/mathieucarbou/ESPAsyncWebServer moved to https://github.com/ESP32Async/ESPAsyncWebServer
-   - AsyncTCP          - LGPL 3.0 - 3.6.1   -https://github.com/mathieucarbou/AsyncTCP moved to https://github.com/ESP32Async/AsyncTCP
+   - AsyncTCP          - LGPL 3.0 - 3.6.1   - https://github.com/mathieucarbou/AsyncTCP moved to https://github.com/ESP32Async/AsyncTCP
    - ArduinoJson       - MIT      - 7.4.3   - https://github.com/bblanchon/ArduinoJson
    - ArduinoUniqueID   - MIT      - 1.3.0   - https://github.com/ricaun/ArduinoUniqueID
-   - arduino-esp32     - LGPL 2.1 - 4.0.0   -https://github.com/espressif/arduino-esp32
+   - arduino-esp32     - LGPL 2.1 - 4.0.0   - https://github.com/espressif/arduino-esp32
    - DHTnew            - MIT      - 0.5.5   - https://github.com/RobTillaart/DHTNew
    - WebSockets        - LGPL 2.1 - 2.7.2   - https://github.com/Links2004/arduinoWebSockets (Library Manager: WebSockets by Markus Sattler)
 
