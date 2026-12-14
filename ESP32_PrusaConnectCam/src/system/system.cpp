@@ -428,6 +428,9 @@ bool System_OtaUpdateStart() {
    @return none
 */
 void System_OtaUpdateProgressCB(int cur, int total) {
+  /* the download of the whole FW takes ~33 s on the AI Thinker, near WDG_TIMEOUT. The callback runs in Task_SystemMain after every written block (4 KB) */
+  esp_task_wdt_reset();
+
   /* OTA update from server */
   FirmwareUpdate.FirmwareSize = total;
   uint8_t updateProgress = (FirmwareUpdate.FirmwareSize > 0) ? ((cur * 100) / FirmwareUpdate.FirmwareSize) : 0;
