@@ -222,6 +222,32 @@ void WiFiMngt::WiFiReconnect() {
 }
 
 /**
+   @brief WiFi modem sleep between the beacons of the AP, when nobody uses the web page. Full power for the stream, the firmware update,
+          the service AP and during connecting. Called every TASK_SYSTEM, WiFiStaConnect() also sets the full power
+   @param none
+   @return none
+*/
+void WiFiMngt::UpdatePowerSave() {
+#if (true == WIFI_POWER_SAVE)
+  if (WL_CONNECTED != WiFi.status()) {
+    return;
+  }
+
+  /* WebLastRequest is read before millis(), the web server task can change it in the meantime */
+  const uint32_t last_request = WebLastRequest;
+  const bool web_active = ((uint32_t)millis() - last_request) < WIFI_POWER_SAVE_DELAY;
+  const bool full_power = (true == web_active) || (true == cam->GetStreamStatus()) || (true == FirmwareUpdate.Processing) || (WIFI_STA != WiFi.getMode());
+  const wifi_ps_type_t mode = (true == full_power) ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM;
+
+  wifi_ps_type_t current = WIFI_PS_NONE;
+  if ((ESP_OK == esp_wifi_get_ps(&current)) && (current != mode)) {
+    WiFi.setSleep(mode);
+    log->AddEvent(LogLevel_Verbose, F("WiFi power save: "), String((WIFI_PS_NONE == mode) ? "off" : "on"));
+  }
+#endif
+}
+
+/**
    @brief Failed connection to STA, called from the disconnect event. The core repeats the connection immediately after 201 NO_AP_FOUND
           (scan of all channels every ~3 s) and 203 ASSOC_FAIL (~38 attempts per second). The radio is shared with the service AP,
           the phone did not find the service AP. After WIFI_STA_FAST_RETRY_COUNT failures the automatic reconnect of the core is disabled,

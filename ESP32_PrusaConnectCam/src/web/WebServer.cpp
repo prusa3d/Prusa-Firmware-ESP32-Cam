@@ -1313,6 +1313,9 @@ char *Server_GetJsonData() {
    @return bool - status
 */
 bool Server_CheckBasicAuth(AsyncWebServerRequest* request) {
+  /* the web page is in use: WiFi without power save */
+  WebLastRequest = millis();
+
   if ((!request->authenticate(WebBasicAuth.UserName.c_str(), WebBasicAuth.Password.c_str())) && (true == WebBasicAuth.EnableAuth)) {
     SystemLog.AddEvent(LogLevel_Verbose, F("Unauthorized! Sending longin request"));
     request->requestAuthentication();

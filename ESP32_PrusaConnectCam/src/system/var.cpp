@@ -27,6 +27,7 @@ TaskHandle_t Task_Logger;
 TaskHandle_t Task_SocketIo;
 //TaskHandle_t Task_SdCardFileRemove;
 
+volatile uint32_t WebLastRequest = 0;
 uint8_t StartRemoveSdCard = 0;
 uint32_t SdCardRemoveTime = 0;
 
