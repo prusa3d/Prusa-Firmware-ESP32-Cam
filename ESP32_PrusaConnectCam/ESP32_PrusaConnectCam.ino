@@ -4,16 +4,20 @@
    It's neccesary install support for ESP32 board to the arduino IDE. In the board manager we need add next link
    https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
    Then we can install "ESP32 by Espressif Systems" board in the board manager.
-   ESP32 lib version: 3.3.12 (ESP-IDF v5.5.5) by Espressif Systems
+   ESP32 lib version: 4.0.0 (ESP-IDF v6.1.1) by Espressif Systems
 
    This project uses other libraries. It is necessary to install them in the arduino IDE.
    - Library           - License  - Version - Link
    - ESPAsyncWebServer - LGPL 3.0 - 3.12.1  - https://github.com/mathieucarbou/ESPAsyncWebServer moved to https://github.com/ESP32Async/ESPAsyncWebServer
-   - AsyncTCP          - LGPL 3.0 - 3.5.0   - https://github.com/mathieucarbou/AsyncTCP moved to https://github.com/ESP32Async/AsyncTCP
+   - AsyncTCP          - LGPL 3.0 - 3.6.1   - https://github.com/mathieucarbou/AsyncTCP moved to https://github.com/ESP32Async/AsyncTCP
    - ArduinoJson       - MIT      - 7.4.3   - https://github.com/bblanchon/ArduinoJson
    - ArduinoUniqueID   - MIT      - 1.3.0   - https://github.com/ricaun/ArduinoUniqueID
-   - arduino-esp32     - LGPL 2.1 - 3.3.12  - https://github.com/espressif/arduino-esp32
+   - arduino-esp32     - LGPL 2.1 - 4.0.0   - https://github.com/espressif/arduino-esp32
    - DHTnew            - MIT      - 0.5.5   - https://github.com/RobTillaart/DHTNew
+   - WebSockets        - LGPL 2.1 - 2.7.2   - https://github.com/Links2004/arduinoWebSockets (Library Manager: WebSockets by Markus Sattler)
+
+   Library included in the sketch, it is not installed in the arduino IDE:
+   - nanopb            - zlib     - 0.4.9.3 - https://github.com/nanopb/nanopb runtime in src/nanopb, unchanged files from the tag nanopb-0.4.9.3
 
    Arduino IDE configuration for the MCU are stored in the module_XXX.h file.
 
@@ -36,16 +40,17 @@
 #include <ESPmDNS.h>
 #include "esp32-hal-cpu.h"
 
-#include "WebServer.h"
-#include "cfg.h"
-#include "var.h"
+#include "src/web/WebServer.h"
+#include "src/system/cfg.h"
+#include "src/system/var.h"
 #include "mcu_cfg.h"
-#include "system.h"
-#include "micro_sd.h"
-#include "log.h"
-#include "connect.h"
-#include "wifi_mngt.h"
-#include "serial_cfg.h"
+#include "src/system/system.h"
+#include "src/microsd/micro_sd.h"
+#include "src/logging/log.h"
+#include "src/connect/connect.h"
+#include "src/wifi/wifi_mngt.h"
+#include "src/serial/serial_cfg.h"
+#include "src/socketio/socketio_comm.h"
 
 void setup() {
   /* Serial port for debugging purposes */
@@ -107,6 +112,9 @@ void setup() {
   /* init class for communication with PrusaConnect */
   Connect.Init();
 
+  /* init Socket.IO communication */
+  SystemSocketIo.Init();
+
   /* init external temperature sensor */
   ExternalTemperatureSensor.Init();
 
@@ -145,6 +153,8 @@ void setup() {
   }
   xTaskCreatePinnedToCore(System_TaskWiFiWatchdog, "WiFiWatchdog", 2900, NULL, 8, &Task_WiFiWatchdog, 0); /*function, description, stack size, parameters, priority, task handle, core*/
   ESP_ERROR_CHECK(esp_task_wdt_add(Task_WiFiWatchdog));
+  /* SocketIo: the TLS handshake runs in this task (the same as the OTA in SystemNtpOtaUpdate). Not in the WDG, the TLS handshake timeout of the library is 120 s */
+  xTaskCreatePinnedToCore(System_TaskSocketIo, "SocketIo", 6400, NULL, 2, &Task_SocketIo, 0); /*function, description, stack size, parameters, priority, task handle, core*/
   //xTaskCreatePinnedToCore(System_TaskSdCardRemove, "SdCardRemove", 3000, NULL, 9, &Task_SdCardFileRemove, 0);                   /*function, description, stack size, parameters, priority, task handle, core*/
   //esp_task_wdt_add(Task_SdCardFileRemove);
   /* stack size of the async_tcp task (web server) is set in the build_opt.h: -DCONFIG_ASYNC_TCP_STACK_SIZE */

@@ -50,21 +50,23 @@
 #
 # The script installs the tested versions of the ESP32 core and the libraries
 # (the same versions as in the header of ESP32_PrusaConnectCam.ino). The libraries are installed in the folder libraries/:
-# 1. esp32:esp32 3.3.12
+# 1. esp32:esp32 4.0.0
 # 2. ArduinoJson 7.4.3
 # 3. ArduinoUniqueID 1.3.0
-# 4. AsyncTCP 3.5.0
+# 4. AsyncTCP 3.6.1
 # 5. ESPAsyncWebServer 3.12.1
 # 6. DHTNEW 0.5.5
+# 7. WebSockets 2.7.2 (Links2004, Socket.IO client for Prusa Connect)
+# The nanopb 0.4.9.3 runtime (protobuf) is included in the sketch (ESP32_PrusaConnectCam/src/nanopb), it is not installed.
 
 # ---------------------------------------------
 # Setup Instructions:
 # Before running this script, ensure the following steps have been completed:
 # The commands are run from the root folder of the project (Linux or WSL on Windows).
 # 1. Download arduino-cli to the root folder of the project:
-#    wget https://github.com/arduino/arduino-cli/releases/download/v1.5.1/arduino-cli_1.5.1_Linux_64bit.tar.gz
+#    wget https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz
 # 2. Extract the downloaded archive:
-#    tar -zxvf arduino-cli_1.5.1_Linux_64bit.tar.gz arduino-cli
+#    tar -zxvf arduino-cli_1.6.0_Linux_64bit.tar.gz arduino-cli
 # 3. Install zip, python3 and pyserial:
 #    sudo apt-get install zip python3 python3-serial
 #
@@ -101,7 +103,7 @@ fi
 
 cd ESP32_PrusaConnectCam
 # var.cpp has the build date and time (SW_BUILD_TIME): compile it in every build
-touch var.cpp
+touch src/system/var.cpp
 if [ ! -f ../arduino-cli ]; then
    echo "arduino-cli not found. Please download arduino-cli and place it in the same folder as this script."
    exit 1
@@ -127,10 +129,10 @@ ARDUINO_CLI="../arduino-cli --config-file ../arduino-cli.yaml"
 echo "----------------------------------------------"
 echo "Install the tested versions of the ESP32 core and the libraries (header of ESP32_PrusaConnectCam.ino)"
 $ARDUINO_CLI core update-index
-$ARDUINO_CLI core install esp32:esp32@3.3.12
+$ARDUINO_CLI core install esp32:esp32@4.0.0
 $ARDUINO_CLI lib update-index
 # --no-deps: the dependencies would install the newest AsyncTCP
-$ARDUINO_CLI lib install --no-deps "ArduinoJson@7.4.3" "ArduinoUniqueID@1.3.0" "Async TCP@3.5.0" "ESP Async WebServer@3.12.1" "DHTNEW@0.5.5"
+$ARDUINO_CLI lib install --no-deps "ArduinoJson@7.4.3" "ArduinoUniqueID@1.3.0" "Async TCP@3.6.1" "ESP Async WebServer@3.12.1" "DHTNEW@0.5.5" "WebSockets@2.7.2"
 $ARDUINO_CLI core list
 $ARDUINO_CLI lib list
 

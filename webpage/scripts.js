@@ -1,527 +1,424 @@
-function get_data(val) {
-	jQuery.ajax({
-		url: 'json_input',
-		type: 'GET',
-		timeout: 5000,
-		success: function(data) {
-			console.log("Incommming data: ");
-			console.log(data);
-			var obj = JSON.parse(data);
-			console.log(obj);
+/*
+ * Prusa Connect ESP32 cam - web UI
+ *
+ * No dependencies; everything is served from the ESP32 flash and works offline.
+ * The HTML describes the behaviour with data attributes, this file only interprets them:
+ *
+ *   data-bind="key"   show the value of json_input[key] (checkbox state, input/select value or text)
+ *   data-on="key"     show "On" / "Off" for json_input[key]
+ *   data-bar="key"    progress bar, json_input[key] is a percentage
+ *   data-set="url"    on change send the new value to url + value
+ *   data-say          show the firmware response to the user
+ *   data-act="name"   on click run ACTIONS[name]
+ */
+'use strict';
 
-			if (!document.querySelector('#light-icon img')) {
-				var img = document.createElement('img');
-				img.src = (obj.led == "true") ? 'light-on-icon.svg' : 'light-off-icon.svg';
-				document.getElementById('light-icon').appendChild(img);
-			}
-			document.title = obj.mdns;
-			
-			if (val == "config") {
-				$("#fingerprint").text(obj.fingerprint);
-				$("#refreshInterval").text(obj.refreshInterval);
-				document.getElementById('tokenid').value = obj.token;
-				document.getElementById('refreshid').value = obj.refreshInterval;
-				document.getElementById('photo_qualityid').value = obj.photoquality;
-				document.getElementById('framesizeid').value = obj.framesize;
-				$('#framesizeid option').each(function() { this.hidden = this.disabled = !(obj.framesizes & (1 << this.value)); });
-				document.getElementById('brightnessid').value = obj.brightness;
-				document.getElementById('contrastid').value = obj.contrast;
-				document.getElementById('saturationid').value = obj.saturation;
-				document.getElementById('image_rotationid').value = obj.image_rotation;
-				document.getElementById('hmirrorid').checked = obj.hmirror;
-				document.getElementById('vflipid').checked = obj.vflip;
-				document.getElementById('lencid').checked = obj.lensc;
-				document.getElementById('exposure_ctrlid').checked = obj.exposure_ctrl;
-				document.getElementById('awbid').checked = obj.awb;
-				document.getElementById('awb_gainid').checked = obj.awb_gain;
-				document.getElementById('wb_modeid').value = obj.wb_mode;
-				document.getElementById('ledid').checked = obj.led;
-				document.getElementById('flashid').checked = obj.flash;
-				document.getElementById('flash_timeid').value = obj.flash_time;
-				document.getElementById('bpcid').checked = obj.bpc;
-				document.getElementById('wpcid').checked = obj.wpc;
-				document.getElementById('raw_gamaid').checked = obj.raw_gama;
-				document.getElementById('aec2id').checked = obj.aec2;
-				document.getElementById('ae_levelid').value = obj.ae_level;
-				document.getElementById('aec_valueid').value = obj.aec_value;
-				document.getElementById('gain_ctrlid').checked = obj.gain_ctrl;
-				document.getElementById('agc_gainid').value = obj.agc_gain;
-				document.getElementById("flash_time_value").innerText = obj.flash_time;
-				document.getElementById("aec_value_value").innerText = obj.aec_value;
-				document.getElementById('timelapsid').checked = obj.timelaps;
-				$("#status_hmirror").text((obj.hmirror == "true") ? "On" : "Off");
-				$("#status_vflip").text((obj.vflip == "true") ? "On" : "Off");
-				$("#status_lensc").text((obj.lensc == "true") ? "On" : "Off");
-				$("#status_exposure_ctrl").text((obj.exposure_ctrl == "true") ? "On" : "Off");
-				$("#status_awb").text((obj.awb == "true") ? "On" : "Off");
-				$("#status_awb_gain").text((obj.awb_gain == "true") ? "On" : "Off");
-				$("#status_led").text((obj.led == "true") ? "On" : "Off");
-				$("#status_flash").text((obj.flash == "true") ? "On" : "Off");
-				$("#status_bpc").text((obj.bpc == "true") ? "On" : "Off");
-				$("#status_wpc").text((obj.wpc == "true") ? "On" : "Off");
-				$("#status_raw_gama").text((obj.raw_gama == "true") ? "On" : "Off");
-				$("#status_aec2").text((obj.aec2 == "true") ? "On" : "Off");
-				$("#status_gain_ctrl").text((obj.gain_ctrl == "true") ? "On" : "Off");
-				$("#status_timelaps").text((obj.timelaps == "true") ? "On" : "Off");
-				$('.cam_full_cfg').toggle(obj.cam_full_cfg == "true");
-				sliderCheck();
-			}
+const byId = (id) => document.getElementById(id);
+const all = (selector) => document.querySelectorAll(selector);
+const isOn = (value) => value === true || value === 'true';   /* firmware sends bool as true/false or "true"/"" */
+const notify = (message) => alert(message);                   /* the single place where the user is notified */
 
-			if (val == "auth") {
-				document.getElementById('authid').checked = obj.auth;
-				$("#status_auth").text((obj.auth == "true") ? "On" : "Off");
-				document.getElementById('auth_username').value = obj.auth_username;
-			}
+/* ---------- communication with the firmware ---------- */
 
-			if (val == "wifi") {
-				document.getElementById('serviceapid').checked = obj.serviceap;
-				$("#status_serviceap").text((obj.serviceap == "true") ? "On" : "Off");
-				document.getElementById('wpa2_eapid').checked = (obj.wpa2_eap == "true");
-				$("#status_wpa2_eap").text((obj.wpa2_eap == "true") ? "On" : "Off");
-				document.getElementById('wpa2_eap_identity_id').value = obj.wpa2_eap_identity;
-				document.getElementById('wpa2_eap_user_id').value = obj.wpa2_eap_user;
-				$("#ssid").text(obj.ssid);
-				$("#rssi").text(obj.rssi);
-				$("#rssi_percentage").text(obj.rssi_percentage);
-				$("#ip").text(obj.ip);
-				$("#mdns").text(obj.mdns);
-				$("#wifi_network_status").text(obj.wifi_network_status);
-				document.getElementById('ipcfgid').value = obj.ip_cfg;
-				document.getElementById('net_ip_id').value = obj.net_ip;
-				document.getElementById('net_mask_id').value = obj.net_mask;
-				document.getElementById('net_gw_id').value = obj.net_gw;
-				document.getElementById('net_dns_id').value = obj.net_dns;
-
-				if (!document.querySelector('#main-wifi-signal wifi_img')) {
-					var wifi_img = document.createElement('wifi_img');
-					wifi_img.width = 19;
-					wifi_img.height = 12;
-					wifi_img.src = getIconPath(obj.rssi);
-					document.getElementById('main-wifi-signal').appendChild(wifi_img);
-				}
-			}
-
-			if (val == "system") {
-				$("#uptime").text(obj.uptime);
-				$("#sw_ver").text(obj.sw_ver);
-				$("#sw_build").text(obj.sw_build);
-				$("#last_upload_status").text(obj.last_upload_status);
-				$("#wifi_mode").text(obj.wifi_mode);
-				$("#sw_new_ver").text(obj.sw_new_ver);
-				$("#service_ap_ssid").text(obj.service_ap_ssid);
-				$("#sd_status").text(obj.sd_status);
-				$("#sd_total").text(obj.sd_total);
-				$("#sd_free_p").text(obj.sd_free_p);
-				$("#sd_used_p").text(obj.sd_used_p);
-				$("#mcu_temp").text(obj.mcu_temp);
-				$("#fw_file").text(obj.fw_file);
-
-				var sd_free_prog = document.getElementById("progress_bar_sd_free");
-				sd_free_prog.style.width = obj.sd_free_p + "%";
-				sd_free_prog.innerHTML = obj.sd_free_p + "%";
-
-				var sd_free_prog = document.getElementById("progress_bar_sd_used");
-				sd_free_prog.style.width = obj.sd_used_p + "%";
-				sd_free_prog.innerHTML = obj.sd_used_p + "%";
-
-				document.getElementById('mdnsid').value = obj.mdns;
-        		document.getElementById('loglevelid').value = obj.log_level;
-			}
-
-			if (val == "temp") {
-				$("#extsens_stat").text(obj.extsens_stat);
-				document.getElementById('extsetsid').checked = obj.extsen_en;
-				document.getElementById('temp_unitid').value = obj.exttemp_unit;
-				$("#ext_temp").text(obj.ext_temp);
-				$("#ext_hum").text(obj.ext_hum);
-			}
-		},
-		error: function(html) {
-			console.log("json Timeout or error");
-			//alert("jquery timeout or comunication error");
-		}
-	});
-}
-
-function sliderCheck() {
-	var ranges = document.querySelectorAll(".slider");
-	ranges.forEach(function(range) {
-		var percent = (range.value - range.min) / (range.max - range.min) * 100;
-		var gradient = "linear-gradient(to right, #FA6831 " + percent + "%, #d3d3d3 " + percent + "%)";
-		range.style.background = gradient;
-		range.oninput = function() {
-			var percent = (this.value - this.min) / (this.max - this.min) * 100;
-			var gradient = "linear-gradient(to right, #FA6831 " + percent + "%, #d3d3d3 " + percent + "%)";
-			this.style.background = gradient;
-		}
-	});
-}
-
-function getIconPath(rssi) {
-	let path;
-	if (rssi == 0) {
-		path = 'wifi-icon-0.svg';
-	} else if (rssi <= -70) {
-		path = 'wifi-icon-1.svg';
-	} else if (rssi > -70 && rssi <= -60) {
-		path = 'wifi-icon-2.svg';
-	} else if (rssi > -60 && rssi <= -50) {
-		path = 'wifi-icon-3.svg';
-	} else {
-		path = 'wifi-icon-4.svg';
+function getText(url, timeout) {
+	if (!timeout) {
+		return fetch(url).then((response) => response.text());
 	}
-	return path;
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeout);
+	return fetch(url, { signal: controller.signal })
+		.then((response) => response.text())
+		.finally(() => clearTimeout(timer));
 }
 
-var OpenImageclickCount = 0;
-
-function openImage() {
-	var img = document.getElementById("photo");
-	if (OpenImageclickCount % 2 == 0) {
-		img.style.position = "fixed";
-		img.style.top = "5%";
-		img.style.left = "5%";
-		img.style.width = "auto";
-		img.style.height = "auto";
-		img.style.maxWidth = "100%";
-		img.style.maxHeight = "90%";
-		img.style.zIndex = "9999";
-	} else {
-		img.style.position = "";
-		img.style.top = "";
-		img.style.left = "";
-		img.style.width = "";
-		img.style.height = "";
-		img.style.zIndex = "";
-	}
-	OpenImageclickCount++;
-}
-
-function actionButton(url, reload, msg, delay = 200) {
-    var xhr = new XMLHttpRequest();
-    
-	if (msg != '') {
-		alert(msg);
-	}
-
-    xhr.onreadystatechange = function() {
-        if (xhr.readyState == 4 && xhr.status == 200) {
-            if (reload == true) {
-                /* delay [ms] before the reload. Refresh Snapshot: the photo task captures the photo up to ~1 s after the request */
-                setTimeout(function() {
-                    location.reload();
-                }, delay);
-            }
-        }
-    };
-
-    xhr.open('GET', url, true);
-    xhr.send();
-}
-
-function setActive(link) {
-	var links = document.querySelectorAll('#links li a');
-	links.forEach(function(item) {
-		item.classList.remove('active');
-	});
-	link.classList.add('active');
-}
-
-var links = document.querySelectorAll('#links li a');
-links.forEach(function(link) {
-	link.addEventListener('click', function() {
-		setActive(link);
-	});
-});
-
-function addClickListener(id) {
-    var link = document.getElementById(id);
-    if (!link.hasOwnProperty('clickListener')) {
-        link.addEventListener('click', function(event) {
-            event.preventDefault();
-            window.open(link.href, '_blank');
-        });
-        link.clickListener = true;
-    }
-}
-
-/* wifi page */
-function setWifi(val_ssid, val_pass) {
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "wifi_cfg?wifi_ssid=" +  encodeURIComponent(val_ssid) + "&wifi_pass=" + encodeURIComponent(val_pass), false);
-	xmlHttp.send(null);
-	alert(xmlHttp.responseText);
-	get_data("wifi");
-}
-
-function setWifiNet(val_ip, val_mask, val_gw, val_dns) {	
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "wifi_net_cfg?ip=" +  encodeURIComponent(val_ip) + "&mask=" + encodeURIComponent(val_mask) + "&gw=" + encodeURIComponent(val_gw) + "&dns=" + encodeURIComponent(val_dns), false);
-	xmlHttp.send(null);
-	alert(xmlHttp.responseText);
-	get_data("wifi");
-}
-
-function setWPA2EAP(val_identity, val_user, val_pass) {	
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "wifi_wpa2_eap?identity=" + encodeURIComponent(val_identity) + "&user=" +  encodeURIComponent(val_user) + "&pass=" + encodeURIComponent(val_pass), false);
-	xmlHttp.send(null);
-	alert(xmlHttp.responseText);
-	get_data("wifi");
-}
-
-function scanWifi() {
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "wifi_scan?", false);
-	xmlHttp.send(null);
-	alert(xmlHttp.responseText);
-	get_data("wifi");
-	setTimeout(function() {
-		GetDataAndPrintTableWiFi();
-	}, 8000);
-}
-
-function GetDataAndPrintTableWiFi() {
-	$("#wifi_ntw").find("tr:gt(0)").remove();
-	$.ajax({
-		url: 'json_wifi',
-		type: 'GET',
-		timeout: 15000,
-		dataType: 'json',
-		data: {},
-
-		success: function(data) {
-			for (var i = 0; i < data.length; i++) {
-				const IconName = "wifi-icon-" + i;
-				var row = $('<tr><td>' + data[i].ssid + '</td><td><div id="' + IconName + '" style="display: flex; align-items: center;"></div></td><td>' + data[i].channel + '</td><td>' + data[i].encryption + '</td></tr>');
-				$('#wifi_ntw').append(row);
-
-				if (!document.querySelector('#' + IconName + ' img')) {
-					var img = document.createElement('img');
-					img.src = getIconPath(data[i].rssi);
-					document.getElementById(IconName).prepend(img);
-					document.getElementById(IconName).append(data[i].rssi_percentage);
-					document.getElementById(IconName).append("% / ");
-					document.getElementById(IconName).append(data[i].rssi);
-					document.getElementById(IconName).append("dBm");
-				}
-			}
-		},
-		error: function(jqXHR, textStatus, errorThrown) {
-			console.log('Error:' + textStatus + '-' + errorThrown);
-		}
-	});
-}
-
-/* auth page */
-function setAuth(val_name, val_pass) {
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "basicauth_cfg?" + "auth_username=" + encodeURIComponent(val_name) + "&auth_password=" + encodeURIComponent(val_pass), false);
-	xmlHttp.send(null);
-	alert(xmlHttp.responseText);
-	get_data("auth");
-}
-
-function changeValue(val, url, reload, msg) {
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", url + val, false);
-	xmlHttp.send(null);
-	if ((url == "set_int?refresh=") || (url == "set_token?token=") || (url == "set_mdns?mdns=") || (url == "set_int?ipcfg=") || (url == "set_bool?wpa2_eap_enable=")) {
-		alert(xmlHttp.responseText);
-	}
-	if (url == "set_flash_time?flash_time=") {
-		document.getElementById("flash_time_value").innerText = val;
-	}
-	get_data(reload);
-}
-
-function togglePasswordVisibility() {
-	const passwordInput = document.getElementById("auth_password");
-	const eyeIcon = document.getElementById("eye-icon");
-	if (passwordInput.getAttribute("type") === "password") {
-		passwordInput.setAttribute("type", "text");
-		passwordInput.classList.add("reveal");
-		eyeIcon.src = "eye-slash.svg";
-		eyeIcon.alt = "Hide Password";
-	} else {
-		passwordInput.setAttribute("type", "password");
-		passwordInput.classList.remove("reveal");
-		eyeIcon.src = "eye.svg";
-		eyeIcon.alt = "Show Password";
-	}
-}
-
-/* system page */
-if (typeof uploadingFirmware === 'undefined') {
-	var uploadingFirmware = false;
-}
-
-if (typeof FileSize === 'undefined') {
-	var FileSize = 0;
-}
-
-/* request for the update (upload of the file or start of the cloud update) is finished. Before that, the update is not done */
-if (typeof updateRequestDone === 'undefined') {
-	var updateRequestDone = false;
-}
-
-function uploadFile() {
-	alert("Started updating...");
-	const firmwareInput = document.getElementById('firmwareInput');
-	const statusDiv = document.getElementById('status');
-	const file = firmwareInput.files[0];
-	FileSize = file.size;
-	SetFirmwareSize(file.size);
-
-	if (file) {
-		statusDiv.innerText = 'Updating...';
-		const formData = new FormData();
-		formData.append('firmware', file);
-		updateRequestDone = false;
-		uploadingFirmware = true;
-
-		fetch('/upload', {
-				method: 'POST',
-				body: formData,
-			})
-			.then((response) => {
-				updateRequestDone = true;
-				if (response.ok) {
-					response.text().then((data) => {
-						const jsonData = JSON.parse(data);
-						updateProgress();
-						uploadingFirmware = false;
-						if (jsonData.errorMessage) {
-							alert(`Error message: ${jsonData.errorMessage}`);
-						}
-					});
-				} else {
-					uploadingFirmware = false;
-					response.text().then((errorMessage) => {
-						alert(`Error message: ${errorMessage}`);
-					});
-				}
-			})
-			.catch((error) => {
-				console.error('Error:', error);
-				updateRequestDone = true;
-				uploadingFirmware = false;
-			});
-	} else {
-		statusDiv.innerText = 'No file selected';
-	}
-}
-
-function SetFirmwareSize(val) {
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "set_firmware_size?size=" + val, false);
-	xmlHttp.send(null);
-}
-
-function updateProgress() {
-	if (!uploadingFirmware) {
+/* read the state of the camera and fill it into everything that is currently on the page */
+async function loadData() {
+	let data;
+	try {
+		data = JSON.parse(await getText('json_input', 5000));
+	} catch (error) {
+		console.log('json_input: timeout or error');
 		return;
 	}
+	const value = (key) => (data[key] == null ? '' : data[key]);
 
-	fetch('/UpdateProcessing', {
-			method: 'GET',
-		})
-		.then((response) => {
-			if (response.ok) {
-				return response.json();
-			} else {
-				throw new Error('Failed to fetch progress');
-			}
-		})
-		.then((data) => {
-			const statusDiv = document.getElementById('status');
-			var progressBar = document.getElementById("myProgressBar");
-			progressBar.style.width = data.processed_percent + "%";
-			progressBar.innerHTML = data.processed_percent + "%";
+	document.title = data.mdns;
+	all('[data-bind]').forEach((el) => {
+		if (el.type == 'checkbox') {
+			el.checked = isOn(data[el.dataset.bind]);
+		} else if (el.matches('input, select')) {
+			el.value = value(el.dataset.bind);
+		} else {
+			el.textContent = value(el.dataset.bind);
+		}
+	});
+	all('[data-on]').forEach((el) => {
+		el.textContent = isOn(data[el.dataset.on]) ? 'On' : 'Off';
+	});
+	all('[data-bar]').forEach((el) => {
+		el.style.width = el.textContent = value(el.dataset.bar) + '%';
+	});
 
-			statusDiv.innerText = data.message;
-			/* the upload of the file can start later than the first check of the status */
-			uploadingFirmware = (data.updating || !updateRequestDone);
-			if (data.updating == false && updateRequestDone && !updateCompleted) {
-				alert('Operation done. Please reboot MCU.');
-				uploadingFirmware = false;
-				updateCompleted = true;
-				clearInterval(updateInterval);
-			}
-		})
-		.catch((error) => {
-			console.error('Error:', error);
-			var progressBar = document.getElementById("myProgressBar");
-			progressBar.innerHTML = "Error";
-			clearInterval(updateInterval);
-		});
+	/* only the resolutions supported by the camera module, bit N = framesize N */
+	all('#framesizeid option').forEach((option) => {
+		option.hidden = option.disabled = !(data.framesizes & (1 << option.value));
+	});
+	all('.cam_full_cfg').forEach((row) => {
+		row.style.display = isOn(data.cam_full_cfg) ? '' : 'none';
+	});
+	byId('light-icon').classList.toggle('on', isOn(data.led));
+	setIcon('main-wifi-signal', wifiIcon(data.rssi), 19, 12);
+	paintSliders();
 }
 
-function checkUpdate() {
-	var xmlHttp = new XMLHttpRequest();
-	alert("Connecting to server... Please wait several seconds");
-	xmlHttp.open("GET", "/check_web_ota_update", false);
-	xmlHttp.send(null);
-	alert(xmlHttp.responseText);
-	get_data("system");
+function setIcon(parentId, src, width, height) {
+	const parent = byId(parentId);
+	if (!parent) {
+		return;
+	}
+	const img = parent.querySelector('img') || parent.appendChild(document.createElement('img'));
+	img.src = src;
+	if (width) {
+		img.width = width;
+		img.height = height;
+	}
 }
 
-function updateWeb() {
-	alert("Started updating from cloud.");
-	var xmlHttp = new XMLHttpRequest();
-	xmlHttp.open("GET", "web_ota_update?update=true", false);
-	xmlHttp.send(null);
-	updateRequestDone = true;
-	uploadingFirmware = true;
+function wifiIcon(rssi) {
+	rssi = Number(rssi);
+	const level = (rssi == 0) ? 0 : (rssi <= -70) ? 1 : (rssi <= -60) ? 2 : (rssi <= -50) ? 3 : 4;
+	return 'wifi-icon-' + level + '.svg';
 }
+
+/* send one value to the firmware and refresh the page from its new state */
+async function sendValue(el, value) {
+	const response = await getText(el.dataset.set + encodeURIComponent(value));
+	if (el.hasAttribute('data-say')) {
+		notify(response);
+	}
+	await loadData();
+}
+
+/* ---------- pages ---------- */
+
+async function loadPage(link) {
+	const content = byId('content');
+	content.innerHTML = await getText(link.getAttribute('href'));
+	all('#links a, #botton a').forEach((item) => item.classList.toggle('active', item == link));
+	if (byId('wifi_ntw')) {
+		setTimeout(loadWifiTable, 500);
+	}
+	validatePasswords();
+	if (content.querySelector('[data-bind]')) {
+		await loadData();
+	}
+}
+
+function paintSlider(slider) {
+	const percent = (slider.value - slider.min) / (slider.max - slider.min) * 100;
+	slider.style.background = 'linear-gradient(to right, var(--accent) ' + percent + '%, var(--surface3) ' + percent + '%)';
+}
+
+function paintSliders() {
+	all('.slider').forEach(paintSlider);
+}
+
+/* ---------- Wi-Fi page ---------- */
+
+const COPY_ICON = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 9h11v11H9z"/><path d="M5 15H4V4h11v1"/></svg>';
+
+function copyText(text) {
+	if (navigator.clipboard) {
+		navigator.clipboard.writeText(text).catch(() => {});
+		return;
+	}
+	/* the camera is served over plain http, where the clipboard API is not available */
+	const area = document.body.appendChild(document.createElement('textarea'));
+	area.style.cssText = 'position: fixed; opacity: 0;';
+	area.value = text;
+	area.select();
+	document.execCommand('copy');
+	area.remove();
+}
+
+async function loadWifiTable() {
+	const table = byId('wifi_ntw');
+	if (!table) {
+		return;
+	}
+	while (table.rows.length > 1) {
+		table.deleteRow(1);
+	}
+	let networks;
+	try {
+		networks = JSON.parse(await getText('json_wifi', 15000));
+	} catch (error) {
+		console.log('json_wifi: timeout or error');
+		return;
+	}
+	networks.forEach((network, i) => {
+		const row = table.insertRow();
+		const name = row.insertCell().appendChild(document.createElement('div'));
+		const copy = name.appendChild(document.createElement('a'));
+		copy.href = '#';
+		copy.title = 'Copy the name and use it in the form below';
+		copy.dataset.act = 'ssid';
+		copy.dataset.ssid = network.ssid;
+		copy.innerHTML = COPY_ICON;
+		name.appendChild(document.createElement('span')).textContent = network.ssid;
+		const signal = row.insertCell().appendChild(document.createElement('div'));
+		signal.id = 'wifi-icon-' + i;
+		signal.style.cssText = 'display: flex; align-items: center;';
+		signal.textContent = network.rssi_percentage + '% / ' + network.rssi + 'dBm';
+		const img = signal.insertBefore(document.createElement('img'), signal.firstChild);
+		img.src = wifiIcon(network.rssi);
+		row.insertCell().textContent = network.channel;
+		row.insertCell().textContent = network.encryption;
+	});
+}
+
+/* ---------- authentication page ---------- */
 
 function validatePasswords() {
-    var password = document.getElementById("auth_password").value;
-    var confirmPassword = document.getElementById("auth_password_confirm").value;
-    var saveButton = document.querySelector(".btn_save_a");
-    var passwordStatus = document.getElementById("pass_match");
-
-    if (password === confirmPassword) {
-        passwordStatus.innerHTML = "✔️";
-        saveButton.disabled = false;
-    } else {
-        passwordStatus.innerHTML = "❌";
-        saveButton.disabled = true;
-    }
+	const password = byId('auth_password');
+	if (!password) {
+		return;
+	}
+	const match = password.value === byId('auth_password_confirm').value;
+	byId('pass_match').classList.toggle('ok', match);   /* tick or cross next to the passwords */
+	document.querySelector('.btn_save_a').disabled = !match;
 }
 
-if (document.getElementById("auth_password")) {
-	document.getElementById("auth_password").addEventListener("input", validatePasswords);
+/* ---------- firmware update (system page) ---------- */
+
+let updating = false;      /* an update is running, its progress is polled */
+let requestDone = false;   /* the request which starts the update has been answered */
+let pollTimer = 0;
+
+function setUpdateStatus(text) {
+	if (byId('status')) {
+		byId('status').innerText = text;
+	}
 }
 
-if (document.getElementById("auth_password_confirm")) {
-	document.getElementById("auth_password_confirm").addEventListener("input", validatePasswords);
+function setUpdateProgress(text, width) {
+	const bar = byId('myProgressBar');
+	if (bar) {
+		bar.textContent = text;
+		if (width) {
+			bar.style.width = width;
+		}
+	}
 }
 
-if ((document.getElementById("auth_password")) && (document.getElementById("auth_password_confirm"))) {
-	validatePasswords();
+function startPolling() {
+	updating = true;
+	clearInterval(pollTimer);
+	pollTimer = setInterval(pollUpdate, 800);
 }
 
-function setupCollapsibleButtons() {
-    $(".btn_collapsible").click(function(){
-        $(this).toggleClass("active");
-        var content = $(this).parent().next();
-        if (content.css("display") === "block") {
-            content.css("display", "none");
-        } else {
-            content.css("display", "block");
-        }
-    });
+function stopPolling() {
+	updating = false;
+	clearInterval(pollTimer);
 }
 
-function setupCollapsibleButtonsWiFi() {
-    $(".btn_collapsible_wifi").click(function(){
-        $(this).toggleClass("active");
-        var content_wifi = $(this).parent().next();
-        if (content_wifi.css("display") === "block") {
-            content_wifi.css("display", "none");
-        } else {
-            content_wifi.css("display", "block");
-        }
-    });
+async function pollUpdate() {
+	if (!updating) {
+		return;
+	}
+	try {
+		const response = await fetch('/UpdateProcessing');
+		if (!response.ok) {
+			throw new Error('Failed to fetch progress');
+		}
+		const data = await response.json();
+		if (!updating) {
+			return;   /* another poll has already finished the update */
+		}
+		setUpdateProgress(data.processed_percent + '%', data.processed_percent + '%');
+		setUpdateStatus(data.message);
+		/* the upload of the file can start later than the first check of the status */
+		if (!data.updating && requestDone) {
+			stopPolling();
+			notify('Operation done. Please reboot MCU.');
+		}
+	} catch (error) {
+		console.error('Error:', error);
+		setUpdateProgress('Error');
+		clearInterval(pollTimer);
+	}
 }
+
+async function uploadFirmware() {
+	const file = byId('firmwareInput').files[0];
+	if (!file) {
+		setUpdateStatus('No file selected');
+		return;
+	}
+	notify('Started updating...');
+	await getText('set_firmware_size?size=' + file.size);
+	setUpdateStatus('Updating...');
+	requestDone = false;
+	startPolling();
+	const body = new FormData();
+	body.append('firmware', file);
+	try {
+		const response = await fetch('/upload', { method: 'POST', body: body });
+		const text = await response.text();
+		requestDone = true;
+		if (!response.ok) {
+			stopPolling();
+			notify('Error message: ' + text);
+			return;
+		}
+		const error = JSON.parse(text).errorMessage;
+		pollUpdate();
+		if (error) {
+			notify('Error message: ' + error);
+		}
+	} catch (error) {
+		console.error('Error:', error);
+		requestDone = true;
+		stopPolling();
+	}
+}
+
+/* ---------- actions of the buttons: data-act="name" ---------- */
+
+const ACTIONS = {
+	/* call an action of the firmware: data-url, optional data-msg and data-reload="delay in ms" */
+	run(el) {
+		if (el.dataset.msg) {
+			notify(el.dataset.msg);
+		}
+		fetch(el.dataset.url).then((response) => {
+			if (response.status == 200 && el.dataset.reload) {
+				/* Refresh Snapshot: the photo task captures the photo up to ~1 s after the request */
+				setTimeout(() => location.reload(), Number(el.dataset.reload));
+			}
+		}).catch(() => {});
+	},
+
+	open(el) {
+		window.open(el.dataset.url);
+	},
+
+	reload() {
+		location.reload();
+	},
+
+	/* Save button of a single text field: data-from="id of the input" */
+	save(el) {
+		return sendValue(el, byId(el.dataset.from).value);
+	},
+
+	/* Save button of a form: data-url and data-fields="parameter=id of the input,..." */
+	async form(el) {
+		const query = el.dataset.fields.split(',').map((field) => {
+			const [name, id] = field.split('=');
+			return name + '=' + encodeURIComponent(byId(id).value);
+		}).join('&');
+		notify(await getText(el.dataset.url + '?' + query));
+		await loadData();
+	},
+
+	collapse(el) {
+		const content = el.parentElement.nextElementSibling;
+		el.classList.toggle('active');
+		content.style.display = (getComputedStyle(content).display == 'block') ? 'none' : 'block';
+	},
+
+	/* enlarge the snapshot over the whole window / return it back */
+	zoom(el) {
+		el.classList.toggle('zoomed');
+	},
+
+	/* show / hide the password in the field next to the icon */
+	eye(el) {
+		const input = el.previousElementSibling;
+		const show = input.type == 'password';
+		input.type = show ? 'text' : 'password';
+		input.classList.toggle('reveal', show);
+		el.classList.toggle('on', show);   /* the icon is crossed out while the password is visible */
+	},
+
+	/* icon in the list of the networks: copy the name and fill it into the form */
+	ssid(el) {
+		copyText(el.dataset.ssid);
+		byId('wifi_ssid_id').value = el.dataset.ssid;
+		byId('wifi_pass_id').focus();
+		el.classList.add('done');
+		setTimeout(() => el.classList.remove('done'), 1500);
+	},
+
+	async scan() {
+		notify(await getText('wifi_scan?'));
+		await loadData();
+		setTimeout(loadWifiTable, 8000);   /* the scan takes several seconds */
+	},
+
+	async check() {
+		notify('Connecting to server... Please wait several seconds');
+		notify(await getText('/check_web_ota_update'));
+		await loadData();
+	},
+
+	upload: uploadFirmware,
+
+	/* switch between the light and the dark theme and remember the choice in this browser */
+	theme() {
+		const root = document.documentElement;
+		root.dataset.theme = (root.dataset.theme == 'dark') ? 'light' : 'dark';
+		try {
+			localStorage.theme = root.dataset.theme;
+		} catch (error) {}
+	},
+
+	async cloud() {
+		notify('Started updating from cloud.');
+		await getText('web_ota_update?update=true');
+		requestDone = true;
+		startPolling();
+	}
+};
+
+/* ---------- events ---------- */
+
+document.addEventListener('click', (event) => {
+	const el = event.target.closest('[data-act], a');
+	if (!el) {
+		return;
+	}
+	if (el.dataset.act) {
+		event.preventDefault();
+		ACTIONS[el.dataset.act](el);
+	} else if (!el.target) {
+		/* tabs and the pages in the footer are loaded into the content, external links have target="_blank" */
+		event.preventDefault();
+		loadPage(el);
+	}
+});
+
+document.addEventListener('keydown', (event) => {
+	if (event.key == 'Escape') {
+		byId('photo').classList.remove('zoomed');
+	}
+});
+
+document.addEventListener('change', (event) => {
+	const el = event.target;
+	if (el.dataset.set) {
+		sendValue(el, (el.type == 'checkbox') ? el.checked : el.value);
+	}
+});
+
+document.addEventListener('input', (event) => {
+	if (event.target.classList.contains('slider')) {
+		paintSlider(event.target);
+	}
+	if (event.target.type == 'password' || event.target.classList.contains('reveal')) {
+		validatePasswords();
+	}
+});
+
+loadPage(document.querySelector('#links a'));

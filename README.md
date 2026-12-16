@@ -3,17 +3,19 @@
 This repository includes source code and firmware releases for the **ESP32-cam** module programmed in the **Arduino IDE**. Currently, several versions of boards built on **ESP32/ESP32S3** processors with a camera chip are supported. You can find a list of supported boards below. Additionally, for each supported board, there is a guide on how to upload the firmware, how to compile code for it, some basic information and a list of known issues for this particular board.
 
 This project uses other libraries. It is necessary to install them in the Arduino IDE:
-- App [Arduino IDE 2.3.10](https://www.arduino.cc/en/software)
-- MCU support [arduino-ESP32 3.3.12](https://github.com/espressif/arduino-esp32)
+- App [Arduino IDE 2.3.11](https://www.arduino.cc/en/software)
+- MCU support [arduino-ESP32 4.0.0](https://github.com/espressif/arduino-esp32)
 - ~~Library [ESPAsyncWebSrv 1.2.7](https://github.com/dvarrel/ESPAsyncWebSrv)~~ To version **1.0.3-rc1**
 - ~~Library [AsyncTCP 1.1.4](https://github.com/dvarrel/AsyncTCP)~~ To version **1.0.3-rc1**
 - ~~Library [AsyncTCP 3.3.1](https://github.com/mathieucarbou/AsyncTCP)~~ To version **1.1.2**
 - ~~Library [ESPAsyncWebServer 3.4.5](https://github.com/mathieucarbou/ESPAsyncWebServer)~~ To version **1.1.2**
-- Library [AsyncTCP 3.5.0](https://github.com/ESP32Async/AsyncTCP)
+- ~~Library [AsyncTCP 3.5.0](https://github.com/ESP32Async/AsyncTCP)~~ To version **1.1.3**
+- Library [AsyncTCP 3.6.1](https://github.com/ESP32Async/AsyncTCP)
 - Library [ESPAsyncWebServer 3.12.1](https://github.com/ESP32Async/ESPAsyncWebServer)
 - Library [ArduinoJson 7.4.3](https://github.com/bblanchon/ArduinoJson)
 - Library [UniqueID 1.3.0](https://github.com/ricaun/ArduinoUniqueID)
 - Library [DHTnew 0.5.5](https://github.com/RobTillaart/DHTNew)
+- Library [WebSockets 2.7.2](https://github.com/Links2004/arduinoWebSockets) (Library Manager: WebSockets by Markus Sattler)
 
 What we need for functionality:
 - Supported versions of boards built on **ESP32/ESP32-S3** processors with a camera [here](#supported_boards)

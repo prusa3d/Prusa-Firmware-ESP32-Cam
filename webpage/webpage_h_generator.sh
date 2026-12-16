@@ -1,77 +1,59 @@
 #!/bin/bash
+#
+# Generates WebPage.h of the firmware from the files of the web interface.
+# Every file replaces the content of its "const char <name>[] PROGMEM = R"rawliteral(...)rawliteral";"
+# block, the rest of WebPage.h stays untouched.
 
-original_webpage_path=../ESP32_PrusaConnectCam/WebPage.h
-new_webpage_path=./WebPage.h
+set -e
+
+webpage_path=../ESP32_PrusaConnectCam/src/web/WebPage.h
+
+# file of the web interface -> name of the variable in WebPage.h
+files=(
+	index.html:index_html
+	page_auth.html:page_auth_html
+	page_wifi.html:page_wifi_html
+	page_config.html:page_config_html
+	page_system.html:page_system_html
+	page_temperature.html:page_temperature_html
+	styles.css:styles_css
+	scripts.js:scripts_js
+	license.html:license_html
+	gtac.html:gtac_html
+	privacypolicy.html:privacypolicy_html
+	cookies.html:cookies_html
+)
+
+cd "$(dirname "$0")"
+[ $# -ge 1 ] && webpage_path=$1
 
 echo "Starting the WebPage.h generator"
+cp "${webpage_path}" WebPage.h.tmp
 
-echo "Copying the original WebPage.h file to the new location"
-cp ${original_webpage_path} ${new_webpage_path}
+for item in "${files[@]}"; do
+	file=${item%%:*}
+	variable=${item##*:}
+	echo "Generating ${file}"
+	if ! grep -q "^const char ${variable}\[\] PROGMEM = R\"rawliteral(" WebPage.h.tmp; then
+		echo "Error: ${variable} not found in ${webpage_path}" >&2
+		rm -f WebPage.h.tmp
+		exit 1
+	fi
+	awk -v file="${file}" -v start="const char ${variable}[] PROGMEM = R\"rawliteral(" '
+		index($0, start) == 1 {
+			print start
+			while ((getline line < file) > 0) print line
+			print ")rawliteral\";"
+			skip = 1
+		}
+		skip { if (/rawliteral";/) skip = 0; next }
+		{ print }
+	' WebPage.h.tmp > WebPage.h.new
+	mv WebPage.h.new WebPage.h.tmp
+done
 
-# Read the index.html file and generate the WebPage.h file
-echo "Generating index.html"
-html_content=$(cat index.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char index_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char index_html\[\] PROGMEM = R"rawliteral\(/) { print "const char index_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
+# CRLF line endings in the whole WebPage.h, the same as the other files of the firmware
+sed -i 's/\r*$/\r/' WebPage.h.tmp
 
-# Read the page_auth.html file and generate the WebPage.h file
-echo "Generating page_auth.html"
-html_content=$(cat page_auth.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char page_auth_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char page_auth_html\[\] PROGMEM = R"rawliteral\(/) { print "const char page_auth_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the page_wifi.html file and generate the WebPage.h file
-echo "Generating page_wifi.html"
-html_content=$(cat page_wifi.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char page_wifi_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char page_wifi_html\[\] PROGMEM = R"rawliteral\(/) { print "const char page_wifi_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the page_config.html file and generate the WebPage.h file
-echo "Generating page_config.html"
-html_content=$(cat page_config.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char page_config_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char page_config_html\[\] PROGMEM = R"rawliteral\(/) { print "const char page_config_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the page_system.html file and generate the WebPage.h file
-echo "Generating page_system.html"
-html_content=$(cat page_system.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char page_system_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char page_system_html\[\] PROGMEM = R"rawliteral\(/) { print "const char page_system_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the page_system.html file and generate the WebPage.h file
-echo "Generating page_temperature.html"
-html_content=$(cat page_temperature.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char page_temperature_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char page_temperature_html\[\] PROGMEM = R"rawliteral\(/) { print "const char page_temperature_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the syles.css file and generate the WebPage.h file
-echo "Generating styles.css"
-html_content=$(cat styles.css | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char styles_css\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char styles_css\[\] PROGMEM = R"rawliteral\(/) { print "const char styles_css[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the scripts.js file and generate the WebPage.h file
-echo "Generating scripts.js"
-html_content=$(cat scripts.js | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char scripts_js\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char scripts_js\[\] PROGMEM = R"rawliteral\(/) { print "const char scripts_js[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the license.html file and generate the WebPage.h file
-echo "Generating license.html"
-html_content=$(cat license.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char license_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char license_html\[\] PROGMEM = R"rawliteral\(/) { print "const char license_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the gtac.html file and generate the WebPage.h file
-echo "Generating gtac.html"
-html_content=$(cat gtac.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char gtac_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char gtac_html\[\] PROGMEM = R"rawliteral\(/) { print "const char gtac_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the privacypolicy.html file and generate the WebPage.h file
-echo "Generating privacypolicy.html"
-html_content=$(cat privacypolicy.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char privacypolicy_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char privacypolicy_html\[\] PROGMEM = R"rawliteral\(/) { print "const char privacypolicy_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Read the cookies.html file and generate the WebPage.h file
-echo "Generating cookies.html"
-html_content=$(cat cookies.html | awk '{printf "%s\\n", $0}')
-awk -v var="$html_content" '/^const char cookies_html\[\] PROGMEM = R"rawliteral\(/,/rawliteral";/ { if (/^const char cookies_html\[\] PROGMEM = R"rawliteral\(/) { print "const char cookies_html[] PROGMEM = R\"rawliteral(\n" var ")rawliteral\";"; next } { next } } 1' WebPage.h > temp && mv temp WebPage.h
-
-# Copy the generated WebPage.h file to the ESP32 project
+mv WebPage.h.tmp "${webpage_path}"
 echo "WebPage.h generated successfully"
-echo "Copy the new WebPage.h file to the ESP32 project"
-cp  ${new_webpage_path} ${original_webpage_path}
-rm -f ${new_webpage_path}
-
-exit 0

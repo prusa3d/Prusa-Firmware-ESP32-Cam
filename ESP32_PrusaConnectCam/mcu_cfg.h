@@ -24,7 +24,7 @@
 #define ESP32_M5_UNIT_CAMS3             false
 
 /* ---------------- BASIC MCU CFG  --------------*/
-#define SW_VERSION                  "1.1.3"                 ///< SW version
+#define SW_VERSION                  "1.1.4"                 ///< SW version
 #define SW_BUILD_TIME               __DATE__ " " __TIME__   ///< build date and time. Expanded only in var.cpp, the build scripts compile var.cpp in every build
 #define SW_BUILD_MAX_LEN            48                      ///< max length of SW_BUILD incl. NUL
 #define SW_BUILD                    SwBuild                 ///< build: date, time and ELF SHA256, the same in all files. var.cpp, completed in setup()
@@ -33,17 +33,20 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define CERT_DIAGNOSTIC             false                   ///< enable/disable one-time diagnostic of the TLS certificate chain
 #define DEVICE_HOSTNAME             "Prusa-ESP32cam"        ///< device hostname
 #define CAMERA_MAX_FAIL_CAPTURE     5                       ///< maximum count for failed capture
-#define CAMERA_INIT_ATTEMPTS        3                       ///< maximum count of the camera init with the same frame size, when the driver fails to set the frame size
+#define CAMERA_INIT_ATTEMPTS        3                       ///< maximum count of the camera init with the same frame size, when the sensor does not acknowledge the register write (probe, frame size)
 #define CAMERA_INIT_RETRY_DELAY     100                     ///< delay before the next camera init with the same frame size [ms]
 #define TLS_PSRAM_ALLOC_MIN_SIZE    1024                    ///< mbedTLS allocations from this size (TLS buffers, certificates, handshake) are in PSRAM, smaller allocations in internal RAM [B]
+#define MALLOC_INTERNAL_MAX_SIZE    1024                    ///< malloc/new up to this size in internal RAM, larger in PSRAM (Arduino default 4096). lwIP TCP segments ~1.5 KB [B]
 
 /* ------------ PRUSA BACKEND CFG  --------------*/
 #define HOST_URL_CAM_PATH           "/c/snapshot"           ///< path for sending photo to prusa connect
 #define HOST_URL_INFO_PATH          "/c/info"               ///< path for sending info to prusa connect
 #define REFRESH_INTERVAL_MIN        10                      ///< minimum refresh interval for sending photo to prusa connect [s]
-#define REFRESH_INTERVAL_MAX        240                     ///< maximum refresh interval for sending photo to prusa connect [s]
+#define REFRESH_INTERVAL_MAX        600                     ///< maximum refresh interval for sending photo to prusa connect [s]
 #define HOST_RESPONSE_TIMEOUT       10000                   ///< timeout for response from prusa connect [ms]
 #define TLS_HANDSHAKE_TIMEOUT       20                      ///< TLS handshake timeout [s]. Default in the core is 120 s, longer than WDG_TIMEOUT. Photo capture + handshake must be shorter than WDG_TIMEOUT
+#define HOST_SOCKET_TIMEOUT         5000                    ///< TCP connect and max wait for the progress of one write to prusa connect and to OTA server (check of the new version) [ms]. Default in the core is 30000, client.setTimeout() does not change it
+#define PHOTO_SEND_TIMEOUT          20000                   ///< max time for sending the photo data to prusa connect [ms]. Sending + one write (HOST_SOCKET_TIMEOUT) must be shorter than WDG_TIMEOUT
 
 /* -------------- STATUS LED CFG ----------------*/
 #define STATUS_LED_ON_DURATION      100                     ///< time for blink status LED when is module in the ON state [ms]
@@ -71,7 +74,7 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define PHOTO_FRAGMENT_SIZE         2048                    ///< photo fragmentation size [bytes]
 #define LOOP_DELAY                  100                     ///< loop delay [ms]
 #define WIFI_CLIENT_WAIT_CON        false                   ///< wait for connecting to WiFi network
-#define WEB_CACHE_INTERVAL          86400                   ///< cache interval for browser [s] 86400s = 24h. Only jQuery and icons, HTML and CSS are checked with ETag every time
+#define WEB_CACHE_INTERVAL          86400                   ///< cache interval for browser [s] 86400s = 24h. Only icons, HTML and CSS are checked with ETag every time
 #define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum waiting for the copy of the photo for the web server, during capture of the photo [ms]
 #define WEB_APPLY_CFG_DELAY         500                     ///< apply WiFi cfg or restart MCU after the web response is sent [ms]
 
@@ -79,6 +82,30 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define OTA_UPDATE_API_SERVER       "api.github.com"        ///< OTA update server URL
 #define OTA_RESPONSE_TIMEOUT        10000                   ///< timeout for response from OTA server [ms]
 #define OTA_UPDATE_API_URL          F("/repos/prusa3d/Prusa-Firmware-ESP32-Cam/releases/latest")  ///< path to file with OTA update
+
+/* ---------------- SOCKET.IO CFG  --------------*/
+#define SOCKETIO_SERVER_HOST          "camera-signaling.prusa3d.com"  ///< Socket.IO server. For development a local server, for example "192.168.1.10"
+#define SOCKETIO_SERVER_PORT          443                     ///< Socket.IO server port
+#define SOCKETIO_SERVER_TLS           true                    ///< true = wss (TLS, root CA in Certificate.h), false = ws (local development server)
+#define SOCKETIO_SERVER_URL           "/socket.io/?EIO=4"     ///< Socket.IO v4 (Engine.IO v4), websocket without long-polling
+#define SOCKETIO_LOOP_DELAY           10                      ///< loop interval of the task SocketIo [ms]
+#define SOCKETIO_CHECK_INTERVAL       1000                    ///< interval for checking of WiFi, token and timeouts [ms]
+#define SOCKETIO_RECONNECT_MIN        30000                   ///< minimum random interval for the next connection [ms]
+#define SOCKETIO_RECONNECT_MAX        90000                   ///< maximum random interval for the next connection [ms]
+#define SOCKETIO_AUTH_ACK_TIMEOUT     10000                   ///< timeout for the acknowledgment of the authentication [ms]
+#define SOCKETIO_AUTH_FAIL_RETRY      300000                  ///< next connection after the failed authentication [ms]
+#define SOCKETIO_REAUTH_INTERVAL      (12UL * 60UL * 60UL * 1000UL)  ///< periodic authentication, 12 hours [ms]
+#define SOCKETIO_ENCODE_BUFFER_SIZE   1024                    ///< buffer for the encoded protobuf message, in PSRAM [B]
+#define SOCKETIO_LOG_DATA_MAX_LEN     256                     ///< maximum data of the received message in the log (hex text 3 B for each byte, buffer in PSRAM) [B]
+#define SOCKETIO_REQUEST_ID_MAX_LEN   64                      ///< maximum length of the request ID from the server incl. NUL [B]
+#define SOCKETIO_CONFIG_STRING_MAX_LEN 64                     ///< buffer for the camera name from the server incl. NUL, longer name = decoding error. Printing job name only for the log, longer is truncated [B]
+#define SOCKETIO_FLASH_TIME_MIN       50                      ///< minimum flash duration from the server, the same as on the web page [ms]
+#define SOCKETIO_FLASH_TIME_MAX       1500                    ///< maximum flash duration from the server, the same as on the web page [ms]
+#define SOCKETIO_PHOTO_QUALITY_BEST   10                      ///< JPEG quality for the photo quality 100 % from the server, the best quality on the web page
+#define SOCKETIO_PHOTO_QUALITY_WORST  63                      ///< JPEG quality for the photo quality 1 % from the server, the worst quality on the web page
+#define SOCKETIO_WS_PING_INTERVAL     60000                   ///< websocket heartbeat: ping interval [ms]
+#define SOCKETIO_WS_PONG_TIMEOUT      90000                   ///< websocket heartbeat: pong timeout [ms]
+#define SOCKETIO_WS_DISCONNECT_COUNT  5                       ///< websocket heartbeat: disconnect after this count of missed pongs
 
 /* ---------- RESET CFG CONFIGURATION  ----------*/
 #define CFG_RESET_TIME_WAIT         10000                   ///< wait to 10 000 ms = 10s for reset cfg during grounded CFG_RESET_PIN 
@@ -188,7 +215,7 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define SECOND_TO_MILISECOND                  1000              ///< constant for convert ms to second
 
 /* ---------------- EEPROM CFG ------------------*/
-#define EEPROM_ADDR_REFRESH_INTERVAL_START        0   ///< whre is stored first byte from refresh data
+#define EEPROM_ADDR_REFRESH_INTERVAL_START        0   ///< whre is stored first byte from refresh data. 1 byte refresh interval up to FW 1.1.3, from FW 1.1.4 read only once after the FW update (EEPROM_ADDR_REFRESH_INTERVAL_U16_START)
 #define EEPROM_ADDR_REFRESH_INTERVAL_LENGTH       1   ///< how long is the refresh data variable stored in the eeprom [bytes]
 
 #define EEPROM_ADDR_FINGERPRINT_START             (EEPROM_ADDR_REFRESH_INTERVAL_START + EEPROM_ADDR_REFRESH_INTERVAL_LENGTH)    ///< where is stored first byte from refresh interval
@@ -335,6 +362,9 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define EEPROM_ADDR_WIFI_EAP_PASSWORD_START       (EEPROM_ADDR_WIFI_EAP_USERNAME_START + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH)
 #define EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH      65
 
+#define EEPROM_ADDR_REFRESH_INTERVAL_U16_START    (EEPROM_ADDR_WIFI_EAP_PASSWORD_START + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH)  ///< refresh interval up to REFRESH_INTERVAL_MAX, from FW 1.1.4. After the FW update the value is 0xFFFF (new item)
+#define EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH   2                                                                             ///< how long is refresh interval [bytes]
+
 #define EEPROM_SIZE (EEPROM_ADDR_REFRESH_INTERVAL_LENGTH + EEPROM_ADDR_FINGERPRINT_LENGTH + EEPROM_ADDR_TOKEN_LENGTH + \
                      EEPROM_ADDR_FRAMESIZE_LENGTH + EEPROM_ADDR_BRIGHTNESS_LENGTH + EEPROM_ADDR_CONTRAST_LENGTH + \
                      EEPROM_ADDR_SATURATION_LENGTH + EEPROM_ADDR_HMIRROR_LENGTH + EEPROM_ADDR_VFLIP_LENGTH + \
@@ -351,7 +381,8 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
                      EEPROM_ADDR_NETWORK_STATIC_IP_LENGTH + EEPROM_ADDR_NETWORK_STATIC_MASK_LENGTH + EEPROM_ADDR_NETWORK_STATIC_GATEWAY_LENGTH + \
                      EEPROM_ADDR_NETWORK_STATIC_DNS_LENGTH + EEPROM_ADDR_IMAGE_ROTATION_LENGTH + EEPROM_ADDR_TIMELAPS_ENABLE_LENGTH + \
                      EEPROM_ADDR_EXT_SENS_ENABLE_LENGTH + EEPROM_ADDR_EXT_SENS_UNIT_LENGTH + EEPROM_ADDR_WIFI_EAP_ENABLE_LENGTH + \
-                     EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH)    ///< how many bits do we need for eeprom memory
+                     EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH + \
+                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)    ///< how many bits do we need for eeprom memory
 
 #endif
 
