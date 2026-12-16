@@ -23,7 +23,6 @@
 #include "../microsd/micro_sd.h"
 #include "../logging/log.h"
 #include "WebPage.h"
-#include "WebPage_Icons.h"
 #include "../../mcu_cfg.h"
 #include "../system/var.h"
 #include "../camera/camera.h"
@@ -50,7 +49,7 @@ void Server_InitWebServer_Stream();
 void Server_pause();
 void Server_resume();
 
-void Server_handleCacheRequest(AsyncWebServerRequest*, const char*, const char*);
+void Server_handleCacheRequest(AsyncWebServerRequest*, const char*, const WebFile_t&);
 void Server_handleNotFound(AsyncWebServerRequest *);
 char *Server_GetJsonData();
 bool Server_CheckBasicAuth(AsyncWebServerRequest *);
