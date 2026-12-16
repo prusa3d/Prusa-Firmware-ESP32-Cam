@@ -44,14 +44,15 @@ const char index_html[] PROGMEM = R"rawliteral(
 	<hr>
 	<div class="layout">
 		<aside class="side">
-			<img src="saved-photo.jpg" id="photo" data-act="zoom"/>
+			<img id="photo" data-act="zoom"/>
+			<p class="p1"><span id="photo_label">Photo taken:</span> <b id="photo_info">-</b></p>
 			<p class="p1">Trigger interval: <b><span id="refreshInterval" data-bind="refreshInterval"></span>s</b></p>
 			<p class="p1 upload-off" data-bind="snapshotUploadStatus"></p>
 			<div class="shot-actions">
-				<button class="btn" data-act="run" data-url="/action_capture" data-reload="1500">Refresh Snapshot</button>
+				<button class="btn" data-act="run" data-url="/action_capture">Refresh Snapshot</button>
 				<button class="btn" data-act="run" data-url="/action_send" data-msg="Sending snapshot...">Send snapshot</button>
 				<button class="btn" data-act="open" data-url="saved-photo.jpg">Download snapshot</button>
-				<button class="btn" data-act="open" data-url="stream.mjpg">Start stream</button>
+				<button class="btn" id="stream_btn" data-act="stream">Start stream</button>
 			</div>
 		</aside>
 		<div class="main">
@@ -190,6 +191,22 @@ const char page_config_html[] PROGMEM = R"rawliteral(
 		<tr>
 			<td class="pc1" title="Image resolution. Higher resolutions use more memory and bandwidth, which reduces framerate in streaming mode.">Resolution</td><td><label for="framesize"></label>
 				<select class="select" id="framesizeid" data-bind="framesize" name="framesize" data-set="set_int?framesize=">
+					<option value="0">320x240</option>
+					<option value="1">352x288</option>
+					<option value="2">640x480</option>
+					<option value="3">800x600</option>
+					<option value="4">1024x768</option>
+					<option value="7">1280x720</option>
+					<option value="5">1280x1024</option>
+					<option value="6">1600x1200</option>
+					<option value="8">1920x1080</option>
+				</select> <span class="pc1">pixels</span>
+			</td>
+		</tr>
+		<tr>
+			<td class="pc1" title="A smaller resolution makes the stream smoother. Photos keep their own resolution, the stream pauses for a moment for each photo.">Stream resolution</td><td>
+				<select class="select" id="stream_framesizeid" data-bind="stream_framesize" name="stream_framesize" data-set="set_int?stream_framesize=">
+					<option value="255">Same as the photo</option>
 					<option value="0">320x240</option>
 					<option value="1">352x288</option>
 					<option value="2">640x480</option>
@@ -1284,6 +1301,13 @@ async function loadData() {
 	all('#framesizeid option').forEach((option) => {
 		option.hidden = option.disabled = !(data.framesizes & (1 << option.value));
 	});
+	/* resolutions of the stream: smaller than the photo, or the same (255) */
+	all('#stream_framesizeid option').forEach((option) => {
+		option.hidden = option.disabled = (option.value != 255) && (option.value == data.framesize || !(data.stream_framesizes & (1 << option.value)));
+	});
+	if (byId('stream_framesizeid') && data.stream_framesize == data.framesize) {
+		byId('stream_framesizeid').value = 255;
+	}
 	all('.cam_full_cfg').forEach((row) => {
 		row.style.display = isOn(data.cam_full_cfg) ? '' : 'none';
 	});
@@ -1515,7 +1539,7 @@ const ACTIONS = {
 		fetch(el.dataset.url).then((response) => {
 			if (response.status == 200 && el.dataset.reload) {
 				/* Refresh Snapshot: the photo task captures the photo up to ~1 s after the request */
-				setTimeout(() => location.reload(), Number(el.dataset.reload));
+				setTimeout(() => streaming ? loadData() : location.reload(), Number(el.dataset.reload));
 			}
 		}).catch(() => {});
 	},
@@ -1526,6 +1550,26 @@ const ACTIONS = {
 
 	reload() {
 		location.reload();
+	},
+
+	/* start / stop the stream in place of the photo */
+	async stream() {
+		if (streaming) {
+			stopStream(true);
+			return;
+		}
+		await pollPhoto();
+		if (cameraStream) {
+			notify('The stream is already open in another window');
+			return;
+		}
+		streaming = true;
+		streamSeen = false;
+		streamStart = Date.now();
+		byId('stream_btn').textContent = 'Stop stream';
+		byId('photo_label').textContent = 'Live stream:';
+		byId('photo_info').textContent = 'connecting...';
+		byId('photo').src = 'stream.mjpg?t=' + streamStart;
 	},
 
 	/* Save button of a single text field: data-from="id of the input" */
@@ -1642,7 +1686,70 @@ document.addEventListener('input', (event) => {
 	}
 });
 
+/* ---------- photo and stream ---------- */
+
+let photoId = 0;            /* photo on the page, 0 = none */
+let streaming = false;      /* the stream is shown in place of the photo */
+let streamSeen = false;     /* the camera has confirmed the stream */
+let streamStart = 0;
+let cameraStream = false;   /* the camera sends the stream, here or in another window */
+
+/* a new photo is shown without reloading the page */
+async function pollPhoto() {
+	let status;
+	try {
+		status = JSON.parse(await getText('status', 5000));
+	} catch (error) {
+		console.log('status: timeout or error');
+		return;
+	}
+	cameraStream = status.stream;
+	const photo = byId('photo');
+	if (streaming) {
+		if (status.stream) {
+			streamSeen = true;
+			byId('photo_info').textContent = (photo.naturalWidth ? photo.naturalWidth + 'x' + photo.naturalHeight + ', ' : '') + status.fps + ' fps';
+		} else if (streamSeen || Date.now() - streamStart > 10000) {
+			stopStream(false);   /* e.g. restart of the camera, the browser does not report the end of the stream */
+		}
+	} else if (status.photo_id && status.photo_id != photoId) {
+		photoId = status.photo_id;
+		photo.src = 'saved-photo.jpg?id=' + photoId;
+		byId('photo_label').textContent = 'Photo taken:';
+		byId('photo_info').textContent = new Date(Date.now() - status.photo_age).toLocaleTimeString();
+	}
+}
+
+/* back to the photo, the camera takes a new one after the end of the stream */
+function stopStream(request) {
+	streaming = false;
+	photoId = 0;
+	byId('stream_btn').textContent = 'Start stream';
+	byId('photo').src = 'saved-photo.jpg?t=' + Date.now();
+	if (request) {
+		getText('stream_stop').catch(() => {});   /* Safari does not close the stream with the new address of the image */
+	}
+	pollPhoto();
+}
+
+byId('photo').addEventListener('error', () => {
+	if (streaming) {
+		stopStream(false);
+		notify('The stream is not available');
+	} else {
+		photoId = 0;   /* the photo is not available during the capture, try it again */
+	}
+});
+
+async function pollLoop() {
+	if (!document.hidden && !updating) {
+		await pollPhoto();
+	}
+	setTimeout(pollLoop, 2000);
+}
+
 loadPage(document.querySelector('#links a'));
+pollLoop();
 )rawliteral";
 
 /* ------------------------------------------------------------------------------------------------------------ */

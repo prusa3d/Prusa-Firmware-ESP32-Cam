@@ -63,6 +63,13 @@ async function loadData() {
 	all('#framesizeid option').forEach((option) => {
 		option.hidden = option.disabled = !(data.framesizes & (1 << option.value));
 	});
+	/* resolutions of the stream: smaller than the photo, or the same (255) */
+	all('#stream_framesizeid option').forEach((option) => {
+		option.hidden = option.disabled = (option.value != 255) && (option.value == data.framesize || !(data.stream_framesizes & (1 << option.value)));
+	});
+	if (byId('stream_framesizeid') && data.stream_framesize == data.framesize) {
+		byId('stream_framesizeid').value = 255;
+	}
 	all('.cam_full_cfg').forEach((row) => {
 		row.style.display = isOn(data.cam_full_cfg) ? '' : 'none';
 	});
@@ -294,7 +301,7 @@ const ACTIONS = {
 		fetch(el.dataset.url).then((response) => {
 			if (response.status == 200 && el.dataset.reload) {
 				/* Refresh Snapshot: the photo task captures the photo up to ~1 s after the request */
-				setTimeout(() => location.reload(), Number(el.dataset.reload));
+				setTimeout(() => streaming ? loadData() : location.reload(), Number(el.dataset.reload));
 			}
 		}).catch(() => {});
 	},
@@ -305,6 +312,26 @@ const ACTIONS = {
 
 	reload() {
 		location.reload();
+	},
+
+	/* start / stop the stream in place of the photo */
+	async stream() {
+		if (streaming) {
+			stopStream(true);
+			return;
+		}
+		await pollPhoto();
+		if (cameraStream) {
+			notify('The stream is already open in another window');
+			return;
+		}
+		streaming = true;
+		streamSeen = false;
+		streamStart = Date.now();
+		byId('stream_btn').textContent = 'Stop stream';
+		byId('photo_label').textContent = 'Live stream:';
+		byId('photo_info').textContent = 'connecting...';
+		byId('photo').src = 'stream.mjpg?t=' + streamStart;
 	},
 
 	/* Save button of a single text field: data-from="id of the input" */
@@ -421,4 +448,67 @@ document.addEventListener('input', (event) => {
 	}
 });
 
+/* ---------- photo and stream ---------- */
+
+let photoId = 0;            /* photo on the page, 0 = none */
+let streaming = false;      /* the stream is shown in place of the photo */
+let streamSeen = false;     /* the camera has confirmed the stream */
+let streamStart = 0;
+let cameraStream = false;   /* the camera sends the stream, here or in another window */
+
+/* a new photo is shown without reloading the page */
+async function pollPhoto() {
+	let status;
+	try {
+		status = JSON.parse(await getText('status', 5000));
+	} catch (error) {
+		console.log('status: timeout or error');
+		return;
+	}
+	cameraStream = status.stream;
+	const photo = byId('photo');
+	if (streaming) {
+		if (status.stream) {
+			streamSeen = true;
+			byId('photo_info').textContent = (photo.naturalWidth ? photo.naturalWidth + 'x' + photo.naturalHeight + ', ' : '') + status.fps + ' fps';
+		} else if (streamSeen || Date.now() - streamStart > 10000) {
+			stopStream(false);   /* e.g. restart of the camera, the browser does not report the end of the stream */
+		}
+	} else if (status.photo_id && status.photo_id != photoId) {
+		photoId = status.photo_id;
+		photo.src = 'saved-photo.jpg?id=' + photoId;
+		byId('photo_label').textContent = 'Photo taken:';
+		byId('photo_info').textContent = new Date(Date.now() - status.photo_age).toLocaleTimeString();
+	}
+}
+
+/* back to the photo, the camera takes a new one after the end of the stream */
+function stopStream(request) {
+	streaming = false;
+	photoId = 0;
+	byId('stream_btn').textContent = 'Start stream';
+	byId('photo').src = 'saved-photo.jpg?t=' + Date.now();
+	if (request) {
+		getText('stream_stop').catch(() => {});   /* Safari does not close the stream with the new address of the image */
+	}
+	pollPhoto();
+}
+
+byId('photo').addEventListener('error', () => {
+	if (streaming) {
+		stopStream(false);
+		notify('The stream is not available');
+	} else {
+		photoId = 0;   /* the photo is not available during the capture, try it again */
+	}
+});
+
+async function pollLoop() {
+	if (!document.hidden && !updating) {
+		await pollPhoto();
+	}
+	setTimeout(pollLoop, 2000);
+}
+
 loadPage(document.querySelector('#links a'));
+pollLoop();

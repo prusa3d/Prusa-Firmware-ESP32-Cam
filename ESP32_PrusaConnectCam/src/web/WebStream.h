@@ -26,11 +26,6 @@
 
 class Camera;
 
-typedef struct {
-  camera_fb_t *fb;  ///< pointer to frame buffer
-  size_t index;     ///< index of frame
-} camera_frame_t;   ///< camera frame structure
-
 class AsyncBufferResponse : public AsyncAbstractResponse {
 private:
   uint8_t *_buf;    ///< pointer to frame buffer
@@ -60,12 +55,15 @@ public:
 
 class AsyncJpegStreamResponse : public AsyncAbstractResponse {
 private:
-  camera_frame_t _frame;      ///< camera frame
+  uint8_t *_jpeg;             ///< copy of the camera frame in PSRAM
+  size_t _jpegSize;           ///< size of the allocated memory
+  size_t _jpegLen;            ///< length of the frame, 0 = no frame
+  size_t _jpegIndex;          ///< sent data of the frame
+  bool _started;              ///< stream of the camera is started
   size_t _index;              ///< index of frame
   uint64_t lastAsyncRequest;  ///< last async request
   Camera *camera;             ///< pointer to camera
   Logs *log;                  ///< pointer to logs
-  camera_fb_t _dframe;        ///< camera frame
 
 public:
   AsyncJpegStreamResponse(Camera *, Logs *);

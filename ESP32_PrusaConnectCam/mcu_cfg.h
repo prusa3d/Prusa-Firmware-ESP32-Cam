@@ -156,6 +156,9 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define CAMERA_MODEL                "OV2640"                ///< Camera model string
 #define CAMERA_NAME_MAX_LEN         16                      ///< max length of the camera make and model string in EXIF incl. NUL. Set from the detected sensor
 #define CAMERA_SOFTWARE             "Prusa ESP32-cam"       ///< Camera software string
+#define FRAME_SIZE_VALUE_MAX        8                       ///< highest frame size value from the web (Camera::TransformFrameSizeDataType())
+#define STREAM_FRAME_SIZE_PHOTO     255                     ///< frame size of the stream: same as the photo
+#define STREAM_PHOTO_SETTLE_TIME    600                     ///< photo during the stream with another resolution: time for the exposure after the change of the resolution [ms]
 #define CAMERA_EXIF_ROTATION_STREAM false                   ///< enable camera exif rotation for stream
 
 /* ---------------- TIMELAPS CFG ----------------*/
@@ -365,6 +368,9 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define EEPROM_ADDR_REFRESH_INTERVAL_U16_START    (EEPROM_ADDR_WIFI_EAP_PASSWORD_START + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH)  ///< refresh interval up to REFRESH_INTERVAL_MAX, from FW 1.1.4. After the FW update the value is 0xFFFF (new item)
 #define EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH   2                                                                             ///< how long is refresh interval [bytes]
 
+#define EEPROM_ADDR_STREAM_FRAMESIZE_START        (EEPROM_ADDR_REFRESH_INTERVAL_U16_START + EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)    ///< frame size of the stream. After the FW update the value is 0xFF (new item) = same as the photo
+#define EEPROM_ADDR_STREAM_FRAMESIZE_LENGTH       1
+
 #define EEPROM_SIZE (EEPROM_ADDR_REFRESH_INTERVAL_LENGTH + EEPROM_ADDR_FINGERPRINT_LENGTH + EEPROM_ADDR_TOKEN_LENGTH + \
                      EEPROM_ADDR_FRAMESIZE_LENGTH + EEPROM_ADDR_BRIGHTNESS_LENGTH + EEPROM_ADDR_CONTRAST_LENGTH + \
                      EEPROM_ADDR_SATURATION_LENGTH + EEPROM_ADDR_HMIRROR_LENGTH + EEPROM_ADDR_VFLIP_LENGTH + \
@@ -382,7 +388,7 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
                      EEPROM_ADDR_NETWORK_STATIC_DNS_LENGTH + EEPROM_ADDR_IMAGE_ROTATION_LENGTH + EEPROM_ADDR_TIMELAPS_ENABLE_LENGTH + \
                      EEPROM_ADDR_EXT_SENS_ENABLE_LENGTH + EEPROM_ADDR_EXT_SENS_UNIT_LENGTH + EEPROM_ADDR_WIFI_EAP_ENABLE_LENGTH + \
                      EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH + \
-                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)    ///< how many bits do we need for eeprom memory
+                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH + EEPROM_ADDR_STREAM_FRAMESIZE_LENGTH)    ///< how many bits do we need for eeprom memory
 
 #endif
 

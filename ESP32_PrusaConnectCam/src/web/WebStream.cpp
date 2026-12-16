@@ -166,11 +166,14 @@ AsyncJpegStreamResponse::AsyncJpegStreamResponse(Camera *i_cam, Logs *i_log) {
   _sendContentLength = false;
   _chunked = true;
   _index = 0;
-  lastAsyncRequest = 0;
-  memset(&_frame, 0, sizeof(camera_frame_t));
+  lastAsyncRequest = (uint64_t)micros();
+  _jpeg = NULL;
+  _jpegSize = 0;
+  _jpegLen = 0;
+  _jpegIndex = 0;
   camera = i_cam;
   log = i_log;
-  camera->SetStreamStatus(true);
+  _started = camera->StartStream();
 }
 
 /**
@@ -178,8 +181,10 @@ AsyncJpegStreamResponse::AsyncJpegStreamResponse(Camera *i_cam, Logs *i_log) {
  * 
  */
 AsyncJpegStreamResponse::~AsyncJpegStreamResponse() {
-  camera->SetStreamStatus(false);
-  camera->CaptureReturnFrameBuffer();
+  if (true == _started) {
+    camera->StopStream();
+  }
+  heap_caps_free(_jpeg);
 }
 
 /**
@@ -215,79 +220,58 @@ size_t AsyncJpegStreamResponse::_fillBuffer(uint8_t *buf, size_t maxLen) {
  * @return size_t 
  */
 size_t AsyncJpegStreamResponse::_content(uint8_t *buffer, size_t maxLen, size_t index) {
+  if ((true == _started) && (true == camera->GetStreamStopRequest())) {
+    camera->StopStream();
+    _started = false;
+  }
 
-  if (!_frame.fb || _frame.index == _frame.fb->len) {
+  /* stopped by the web page, or another stream is running: end of the response */
+  if (false == _started) {
+    return 0;
+  }
+
+  if (_jpegIndex == _jpegLen) {
     delay(1);
 
-    if (index && _frame.fb) {
+    if (_jpegLen > 0) {
       uint64_t end = (uint64_t)micros();
-      int fp = (end - lastAsyncRequest) / 1000;
-      float fps = 1000.0 / fp;
-      char buf[50] = { '\0' };
-      camera->StreamSetFrameSize(_frame.fb->len / 1024);
-      camera->StreamSetFrameFps(fps);
-      ////sprintf(buf, "Size: %uKB, Time: %ums (%.1f fps)", _frame.fb->len / 1024, fp, fps);
-      sprintf(buf, "Size: %uKB, FPS: %.1f", _frame.fb->len / 1024, fps);
-      Serial.println(buf);
+      uint32_t frame_time = (end - lastAsyncRequest) / 1000;
+      camera->StreamSetFrameSize(_jpegLen / 1024);
+      camera->StreamSetFrameFps(1000.0 / ((frame_time > 0) ? frame_time : 1));
       lastAsyncRequest = end;
-      camera->CaptureReturnFrameBuffer();
-      _frame.fb = NULL;
+      _jpegLen = 0;
+      _jpegIndex = 0;
     }
 
     /* check space for headers */
     if (maxLen < (strlen(STREAM_BOUNDARY) + strlen(STREAM_PART) + strlen(JPG_CONTENT_TYPE) + 8)) {
-      log->AddEvent(LogLevel_Error, F("Stream Not space for headers"));
       return RESPONSE_TRY_AGAIN;
     }
 
     /* get frame */
-    _frame.index = 0;
-    if (true == camera->CaptureStream(&_dframe)) {
-      _frame.fb = &_dframe;
-    } else {
-      _frame.fb = NULL;
-    }
-
-    if (_frame.fb == NULL) {
+    if (false == camera->CaptureStream(&_jpeg, &_jpegSize, &_jpegLen)) {
+      _jpegLen = 0;
       log->AddEvent(LogLevel_Error, F("Stream capture frame failed"));
       return 0;
     }
 
-    /* send boundary */
-    size_t blen = 0;
-    if (index) {
-      blen = strlen(STREAM_BOUNDARY);
-      memcpy(buffer, STREAM_BOUNDARY, blen);
-      buffer += blen;
-    }
+    /* send boundary and header */
+    size_t hlen = strlen(STREAM_BOUNDARY);
+    memcpy(buffer, STREAM_BOUNDARY, hlen);
+    hlen += sprintf((char *)buffer + hlen, STREAM_PART, JPG_CONTENT_TYPE, (unsigned int)_jpegLen);
 
-    /* send header */
-    size_t hlen = sprintf((char *)buffer, STREAM_PART, JPG_CONTENT_TYPE, _frame.fb->len);
-    buffer += hlen;
-
-    /* send frame */
-    hlen = maxLen - hlen - blen;
-    if (hlen > _frame.fb->len) {
-      maxLen -= hlen - _frame.fb->len;
-      hlen = _frame.fb->len;
-    }
-
-    memcpy(buffer, _frame.fb->buf, hlen);
-    _frame.index += hlen;
-    delay(1);
-    return maxLen;
+    /* send the beginning of the frame */
+    size_t len = min(maxLen - hlen, _jpegLen);
+    memcpy(buffer + hlen, _jpeg, len);
+    _jpegIndex = len;
+    return hlen + len;
   }
 
-  /* check next send data */
-  size_t available = _frame.fb->len - _frame.index;
-  if (maxLen > available) {
-    maxLen = available;
-  }
-
-  delay(1);
-  memcpy(buffer, _frame.fb->buf + _frame.index, maxLen);
-  _frame.index += maxLen;
-  return maxLen;
+  /* send next data of the frame */
+  size_t len = min(maxLen, _jpegLen - _jpegIndex);
+  memcpy(buffer, _jpeg + _jpegIndex, len);
+  _jpegIndex += len;
+  return len;
 }
 
 /* EOF */
