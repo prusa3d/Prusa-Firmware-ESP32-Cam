@@ -126,13 +126,13 @@ You should now be able to build the firmware and upload it to the board. Each bo
 - Open up a new web browser.
 - Enter [http://192.168.0.1](http://192.168.0.1) as the URL. Alternatively, you can also try to use the http://prusa-esp32cam.local hostname (mDNS) instead of the IP address.
 - The camera's configuration interface should appear.
-- In the **Wi-Fi configuration tab** it's necessary to set the SSID of the WiFi network and the password of the WiFi network to which the camera should connect in order to be able to upload images to Prusa Connect. Make sure to click the **Save & Connect** button when you're done.
+- In the **Wi-Fi** tab it's necessary to set the SSID of the WiFi network and the password of the WiFi network to which the camera should connect in order to be able to upload images to Prusa Connect. Make sure to click the **Save & Connect** button when you're done.
 
-<img src="doc/connect_4.jpg" width=50% height=50%>
+<img src="doc/web_wifi.jpg" width=70% height=70%>
 
-- In the **Camera configuration tab**, insert the **Token** you have obtained earlier into the marked field. Click **Save**. Wait until the token has been saved successfully.
+- In the **Camera** tab, insert the **Token** you have obtained earlier into the marked field. Click **Save**. Wait until the token has been saved successfully.
 
-<img src="doc/connect_3.jpg" width=50% height=50%>
+<img src="doc/web_camera.jpg" width=70% height=70%>
 
 In this same tab you should also configure a few image settings:
 - Set up the **resolution**. This will improve the image quality significantly, as the resolution is set to the lowest possible by default. The list offers only the resolutions supported by the camera sensor of your board.
@@ -141,22 +141,26 @@ In this same tab you should also configure a few image settings:
 - We should now have completed setting up the camera.
 
 While we are on the ESP camera's configuration page, let's take a quick look at the other options it offers:
-- Camera configuration tab contains
-  - Camera cip settings
+- The **Camera** tab contains
+  - Camera chip settings
   - Authentication token setting
   - Camera flash settings
-- Wi-Fi configuration tab contains
+- The **Wi-Fi** tab contains
   - Setting the wifi network to which the camera can connect
   - The possibility of turning off the service AP
   - Option to set static IP addresses for WiFi networks to which the camera connects
   - Wi-Fi Enterprise (WPA2-Enterprise, PEAP-MSCHAPv2, without certificate). **Experimental, not tested yet**
 - On the **Authentication** tab, you can set a password to access the configuration page. Default login is admin:admin.
-- The **System tab** provides several advanced options such as:
+- The **System** tab provides several advanced options such as:
   - Setting a Hostname (mDNS record) for easier future access to the configuration page over the local network.
   - For a manual firmware update, select the firmware file for your board (for example **ESP32_PrusaConnectCam.ino.bin** for Ai-Thinker ESP32-cam, the file name is in the documentation of each board) and click **Update from File**. Afterwards, reboot the camera.
-  - Update from cloud. To check for firmware updates, select **Check Update from cloud**. If a newer version is available, click **Update from cloud**. Note that the camera has to be connected to the Internet, before using these functions. **The update from the cloud does not work in the versions 1.1.x**, update from these versions manually with the file, see [Troubleshooting](#issue).
+  - Update from cloud. To check for firmware updates, click **Check for Updates**. If a newer version is available, click **Update from Cloud**. Note that the camera has to be connected to the Internet, before using these functions. **The update from the cloud does not work in the versions 1.1.x**, update from these versions manually with the file, see [Troubleshooting](#issue).
   - Setting **log level** and getting logs from the camera. To get the logs, it is necessary to have a micro SD card formatted to **FAT32** inserted in the camera!
-  - Check the status of uploading the image to Prusa Connect using the **PrusaConnect Status:** variable.
+  - Check the status of uploading the image to Prusa Connect using the **Prusa Connect Status** value.
+- On the **Temperature** tab, you can set up the [external temperature sensor](#ext_temp).
+- The icons on the right switch between the light and dark theme, turn the LED light on and off, reload the page and reboot the camera.
+
+<img src="doc/web_system.jpg" width=70% height=70%>
 
 **Interesting improvements.** There is a protective film on the camera module. The protective film needs to be removed from the lens.
 
@@ -282,7 +286,7 @@ The camera offers a web API, allowing several operations to be performed through
 <a name="stream"></a>
 ## Video stream 
 
-The video stream is available at **http://IP/stream.mjpg**.
+The video stream is available at **http://IP/stream.mjpg**. The button **Start stream** on the web page opens it.
 
 <a name="man_focus"></a>
 ## Manual camera focus
