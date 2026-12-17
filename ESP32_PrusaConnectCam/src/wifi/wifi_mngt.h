@@ -106,6 +106,7 @@ public:
   void Init();
   void WifiManagement();
   void WiFiReconnect();
+  void UpdatePowerSave();
   void StaConnectFailed(uint8_t);
   void StaConnectDone();
   void SetWifiEvents();
