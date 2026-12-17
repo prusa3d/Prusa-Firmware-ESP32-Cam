@@ -286,8 +286,11 @@ async function uploadFirmware() {
 /* ---------- actions of the buttons: data-act="name" ---------- */
 
 const ACTIONS = {
-	/* call an action of the firmware: data-url, optional data-msg and data-reload="delay in ms" */
+	/* call an action of the firmware: data-url, optional data-confirm="question", data-msg and data-reload="delay in ms" */
 	run(el) {
+		if (el.dataset.confirm && !confirm(el.dataset.confirm)) {
+			return;
+		}
 		if (el.dataset.msg) {
 			notify(el.dataset.msg);
 		}
