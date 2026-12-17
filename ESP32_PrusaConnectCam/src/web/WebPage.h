@@ -242,7 +242,7 @@ const char page_config_html[] PROGMEM = R"rawliteral(
 		<tr><td class="pc1" title="How long the flash LED is on before the photo is taken.">Flash duration</td><td class="pc2">Short <input type="range" class="slider" name="flash_time" id="flash_timeid" data-bind="flash_time" min="50" max="1500" step="50" data-set="set_int?flash_time=">Long</td></tr>
 		<tr><td class="pc1" title="Current flash duration setting in milliseconds.">Flash duration</td><td class="pc2"><span id="flash_time_value" data-bind="flash_time"></span> ms</td></tr>
 		<tr><td style="height: 1px;"></td><td style="height: 1px;"></td></tr>
-		<tr><td class="pc1" title="Save each photo also to the microSD card (timelapse). Photos are not saved while the stream is running.">Save images to microSD</td><td class="pc2"><label class="switch"><input type="checkbox" name="timelaps" id="timelapsid" data-bind="timelaps" data-set="set_bool?timelaps_enable="><span class="checkbox_slider round"></span></label> <span id="status_timelaps" data-on="timelaps"></span></td></tr>
+		<tr><td class="pc1" title="Save each photo also to the microSD card (timelapse), even while the stream is running.">Save images to microSD</td><td class="pc2"><label class="switch"><input type="checkbox" name="timelaps" id="timelapsid" data-bind="timelaps" data-set="set_bool?timelaps_enable="><span class="checkbox_slider round"></span></label> <span id="status_timelaps" data-on="timelaps"></span></td></tr>
 		<tr><td style="height: 1px;"></td><td style="height: 1px;"></td></tr>
 	</table></center>
 	<center><button class="btn_collapsible" data-act="collapse">Advanced settings</button></center>
