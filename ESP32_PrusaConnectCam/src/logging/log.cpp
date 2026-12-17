@@ -297,6 +297,25 @@ void Logs::LoggerFlush(uint32_t i_timeout) {
 }
 
 /**
+   @info Print log messages to the serial console. The messages end with LF, serial terminals need CR+LF to return to the start of the line.
+         The log file on the micro SD card keeps LF
+   @param const char * - log messages
+   @param size_t - length of the log messages
+   @return none
+*/
+static void LogPrintToConsole(const char *i_data, size_t i_len) {
+  size_t start = 0;
+  for (size_t i = 0; i < i_len; i++) {
+    if (('\n' == i_data[i]) && ((0 == i) || ('\r' != i_data[i - 1]))) {
+      Serial.write((const uint8_t *)i_data + start, i - start);
+      Serial.write((const uint8_t *)"\r\n", 2);
+      start = i + 1;
+    }
+  }
+  Serial.write((const uint8_t *)i_data + start, i_len - start);
+}
+
+/**
    @info Send log message to the queue for the logger task. Without waiting, when the queue is full, the message is dropped
    @param String * - log message
    @return none
@@ -319,7 +338,7 @@ void Logs::LogEnqueue(String *i_msg) {
     }
   } else {
     /* synchronous mode, logger task is not running */
-    Serial.print(*i_msg);
+    LogPrintToConsole(i_msg->c_str(), i_msg->length());
   }
 }
 
@@ -330,7 +349,7 @@ void Logs::LogEnqueue(String *i_msg) {
    @return none
 */
 void Logs::LoggerWrite(const char *i_data, size_t i_len) {
-  Serial.write((const uint8_t *)i_data, i_len);
+  LogPrintToConsole(i_data, i_len);
 
 #if (true == ENABLE_SD_CARD)
   /* append log message to log file */
