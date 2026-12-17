@@ -1120,7 +1120,13 @@ void Server_InitWebServer_Update() {
    @return none
 */
 void Server_InitWebServer_Stream() {
-  server.on("/stream.mjpg", HTTP_GET, Server_streamJpg);
+  /* route for the camera stream */
+  server.on("/stream.mjpg", HTTP_GET, [](AsyncWebServerRequest* request) {
+    if (Server_CheckBasicAuth(request) == false)
+      return;
+
+    Server_streamJpg(request);
+  });
 }
 
 /**
