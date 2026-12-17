@@ -166,7 +166,7 @@ void Server_InitWebServer_WebPages() {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: Get scripts.js"));
     if (Server_CheckBasicAuth(request) == false)
       return;
-    request->send(200, "application/javascript", scripts_js);
+    Server_handleCacheRequest(request, "text/javascript", scripts_js);
   });
 
 
@@ -1144,16 +1144,16 @@ void Server_resume() {
 }
 
 /**
- * @brief Handle cache request. HTML and CSS change with the firmware: the browser checks them every time (no-cache) and gets 304 Not Modified
- *        for the same build (ETag = ELF SHA256), the new page right after the firmware update. Before, the browser used the old page
- *        up to WEB_CACHE_INTERVAL after the update. Other files (jQuery, icons) are in the browser cache for WEB_CACHE_INTERVAL
+ * @brief Send a file of the web page, compressed with gzip. HTML, CSS and scripts.js change with the firmware: the browser checks them every time (no-cache)
+ *        and gets 304 Not Modified for the same build (ETag = ELF SHA256), the new page right after the firmware update.
+ *        The icons are in the browser cache for WEB_CACHE_INTERVAL
  * 
  * @param AsyncWebServerRequest* - http request
  * @param const char* - content type
- * @param const char* - data
+ * @param const WebFile_t& - file from WebPage_Data.h. The response reads it directly from the flash
  */
-void Server_handleCacheRequest(AsyncWebServerRequest* request, const char* contentType, const char* data) {
-  bool revalidate = ((0 == strcmp(contentType, "text/html")) || (0 == strcmp(contentType, "text/css")));
+void Server_handleCacheRequest(AsyncWebServerRequest* request, const char* contentType, const WebFile_t& file) {
+  bool revalidate = ((0 == strcmp(contentType, "text/html")) || (0 == strcmp(contentType, "text/css")) || (0 == strcmp(contentType, "text/javascript")));
   String etag = "\"" + String(esp_app_get_elf_sha256_str()) + "\"";
 
   /* the browser has the page from this build */
@@ -1165,19 +1165,8 @@ void Server_handleCacheRequest(AsyncWebServerRequest* request, const char* conte
     return;
   }
 
-  /*
-  AsyncWebServerResponse* response = request->beginResponse(200, contentType, data);
-  response->addHeader("Cache-Control", "public, max-age=" + String(WEB_CACHE_INTERVAL));
-  request->send(response); 
-  */
-
-  AsyncWebServerResponse* response = request->beginChunkedResponse(contentType, [data](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
-    const char* dataStart = data + index; // current position in data
-    size_t dataLeft = strlen(data) - index; // how many bytes are left to send
-    size_t chunkSize = dataLeft < maxLen ? dataLeft : maxLen; // how many bytes we can send now
-    memcpy(buffer, dataStart, chunkSize); // copy chunk of data to buffer
-    return chunkSize; // return chunk size
-  });
+  AsyncWebServerResponse* response = request->beginResponse(200, contentType, file.data, file.len);
+  response->addHeader("Content-Encoding", "gzip");
   if (true == revalidate) {
     response->addHeader("Cache-Control", "no-cache");
     response->addHeader("ETag", etag);
