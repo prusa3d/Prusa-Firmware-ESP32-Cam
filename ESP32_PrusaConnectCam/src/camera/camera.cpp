@@ -36,19 +36,19 @@ Camera::Camera(Configuration* i_conf, Logs* i_log, int8_t i_FlashPin) {
   FrameSizeSupported = 0x1FF;  /* all frame sizes from the web, until the sensor is detected */
   frameBufferSemaphore = xSemaphoreCreateMutex();
 
-  /* Allocate memory for the frame buffer */
-  FrameBufferDuplicate = (camera_fb_t*)heap_caps_malloc(sizeof(camera_fb_t), MALLOC_CAP_SPIRAM);
-  if (FrameBufferDuplicate != NULL) {
-    memset(FrameBufferDuplicate, 0, sizeof(camera_fb_t)); 
-    FrameBufferDuplicate->buf = NULL;
-  }
-  /* Allocate memory for the frame buffer */
-  FrameBufferExif = (camera_fb_t*)heap_caps_malloc(sizeof(camera_fb_t), MALLOC_CAP_SPIRAM);
-  if (FrameBufferExif != NULL) {
-    memset(FrameBufferExif, 0, sizeof(camera_fb_t)); 
-    FrameBufferExif->buf = NULL;
-  }
-  StreamSendingPhoto = false;
+  StreamFrameSize = STREAM_FRAME_SIZE_PHOTO;
+  SensorStreamSize = false;
+  PhotoSettle = false;
+  StreamSkipFrames = 0;
+  StreamStopRequest = false;
+  StreamAverageFps = 0.0;
+  StreamAverageSize = 0;
+  memset(&PhotoFb, 0, sizeof(PhotoFb));
+  PhotoFbSize = 0;
+  PhotoExifBuf = NULL;
+  PhotoExifBufSize = 0;
+  PhotoId = 0;
+  PhotoMillis = 0;
 
   PhotoExifData.header = NULL;
   PhotoExifData.len = 0;
@@ -267,6 +267,7 @@ void Camera::LoadCameraCfgFromEeprom() {
   CameraFlashEnable = config->LoadCameraFlashEnable();
   CameraFlashTime = config->LoadCameraFlashTime();
   imageExifRotation = config->LoadCameraImageExifRotation();
+  StreamFrameSize = config->LoadStreamFrameSize();
 }
 
 /**
@@ -455,6 +456,11 @@ void Camera::ReinitCameraModule() {
   delay(100);
   InitCameraModule();
   ApplyCameraCfg();
+  /* the init sets the frame size of the photo, the stream can run in the meantime */
+  if ((GetSensorFrameSize() != TFrameSize) && (NULL != sensor)) {
+    sensor->set_framesize(sensor, GetSensorFrameSize());
+  }
+  StreamSkipFrames = 2;
   xSemaphoreGive(frameBufferSemaphore);
 }
 
@@ -524,7 +530,7 @@ void Camera::GetCameraModel() {
     FrameSizeSupported = (1 << 0) | (1 << 2) | (1 << 6) | (1 << 7) | (1 << 8);
   } else {
     FrameSizeSupported = 0;
-    for (uint8_t i = 0; i <= 8; i++) {
+    for (uint8_t i = 0; i <= FRAME_SIZE_VALUE_MAX; i++) {
       if (TransformFrameSizeDataType(i) <= info->max_size) {
         FrameSizeSupported |= (1 << i);
       }
@@ -562,102 +568,124 @@ void Camera::CapturePhoto() {
     return;
   }
 
-  /* Check if stream is on */
-  if (false == StreamOnOff) {
-    if (!xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY)) {
-      log->AddEvent(LogLevel_Error, F("Failed to take frame buffer semaphore"));
-      return;
-    }
+  if (!xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY)) {
+    log->AddEvent(LogLevel_Error, F("Failed to take frame buffer semaphore"));
+    return;
+  }
 
-    CameraCaptureSuccess = false;
-    /* check flash, and enable FLASH LED */
-    if (true == CameraFlashEnable) {
-      SetFlashStatus(true);
-      delay(CameraFlashTime);
-    }
-
-    /* return the photo from the previous cycle, only when it is still held */
-    ReturnFrameBufferToDriver();
-
-    /* Capturing a training photo. Without this sequence, the camera will not obtain the current photo but photo from the previous cycle. */
-    FrameBuffer = esp_camera_fb_get();
-    FrameBufferHeld = (NULL != FrameBuffer);
-    if (FrameBuffer) {
-      ReturnFrameBufferToDriver();
-      log->AddEvent(LogLevel_Verbose, F("Camera capture training photo"));
-    } else {
-      esp_camera_fb_return(FrameBuffer);
-      log->AddEvent(LogLevel_Error, F("Camera capture failed training photo"));
-      //ReinitCameraModule();
-    }
-
-    int attempts = 0;
-    const int maxAttempts = 5;
-    PhotoExifData.header = NULL;
-    do {
-      /* return invalid frame buffer from the previous attempt to the camera driver. Camera has only one frame buffer */
-      if ((attempts > 0) && (FrameBuffer != NULL)) {
-        ReturnFrameBufferToDriver();
-        FrameBuffer = NULL;
-      }
-
-      log->AddEvent(LogLevel_Info, F("Taking photo..."));
-
-      FrameBuffer = esp_camera_fb_get();
-      FrameBufferHeld = (NULL != FrameBuffer);
-      if (!FrameBuffer) {
-        CameraCaptureFailedCounter++;
-        log->AddEvent(LogLevel_Error, F("Camera capture failed! photo. Attempt: "), String(CameraCaptureFailedCounter));
-        /* without return: below is disabled flash, released semaphore and checked counter for reinit camera module */
+  /* the stream waits for the semaphore. With another resolution of the stream, the sensor is set to the resolution of the photo for a moment */
+  const bool streaming = StreamOnOff;
+  bool captured = false;
+  ReturnFrameBufferToDriver();
+  if ((true == SetSensorStreamSize(false)) || (true == PhotoSettle)) {
+    PhotoSettle = false;
+    /* frames with the old size, and then the exposure settles */
+    const uint32_t start = millis();
+    for (int i = 0; (i < 12) && ((i < 3) || ((millis() - start) < STREAM_PHOTO_SETTLE_TIME)); i++) {
+      camera_fb_t *frame = esp_camera_fb_get();
+      if (NULL == frame) {
         break;
       }
-
-      char buf[150] = { '\0' };
-      uint8_t ControlFlag = (uint8_t)FrameBuffer->buf[15];
-      sprintf(buf, "The picture has been saved. Size: %d bytes, Photo resolution: %zu x %zu", FrameBuffer->len, FrameBuffer->width, FrameBuffer->height);
-      log->AddEvent(LogLevel_Info, buf);
-
-      if (ControlFlag != 0x00) {
-        log->AddEvent(LogLevel_Error, "Camera capture failed! flag: " + String(ControlFlag, HEX));
-        FrameBuffer->len = 0;
-
-      } else {
-        log->AddEvent(LogLevel_Info, F("Photo OK! "), String(ControlFlag, HEX));
-        CameraCaptureFailedCounter = 0;
-
-        /* generate exif header */
-        update_exif_from_cfg(imageExifRotation);
-        get_exif_header(FrameBuffer, &PhotoExifData.header, &PhotoExifData.len);
-        PhotoExifData.offset = get_jpeg_data_offset(FrameBuffer);
-        CameraCaptureSuccess = true;
-        
-        if (PhotoExifData.header != NULL) {
-          log->AddEvent(LogLevel_Info, F("Exif header OK! Len: "), String(PhotoExifData.len));
-        } else {
-          log->AddEvent(LogLevel_Error, F("Exif header failed! "), String(PhotoExifData.len));
-        }
-      }
-
-      attempts++;
-      if (attempts >= maxAttempts) {
-        log->AddEvent(LogLevel_Error, F("Failed to capture a valid photo after max attempts"));
-        break;
-      }
-    } while (!(FrameBuffer->len > 100));
-
-    /* Disable flash */
-    if (true == CameraFlashEnable) {
-      SetFlashStatus(false);
-    }
-    xSemaphoreGive(frameBufferSemaphore);
-
-  } else {
-    /* Stream is on, set flag for sending photo */
-    if (xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY)) {
-      StreamSendingPhoto = true;
-      xSemaphoreGive(frameBufferSemaphore);
+      esp_camera_fb_return(frame);
     }
   }
+
+  CameraCaptureSuccess = false;
+  /* check flash, and enable FLASH LED */
+  if (true == CameraFlashEnable) {
+    SetFlashStatus(true);
+    delay(CameraFlashTime);
+  }
+
+  /* return the photo from the previous cycle, only when it is still held */
+  ReturnFrameBufferToDriver();
+
+  /* Capturing a training photo. Without this sequence, the camera will not obtain the current photo but photo from the previous cycle. */
+  FrameBuffer = esp_camera_fb_get();
+  FrameBufferHeld = (NULL != FrameBuffer);
+  if (FrameBuffer) {
+    ReturnFrameBufferToDriver();
+    log->AddEvent(LogLevel_Verbose, F("Camera capture training photo"));
+  } else {
+    esp_camera_fb_return(FrameBuffer);
+    log->AddEvent(LogLevel_Error, F("Camera capture failed training photo"));
+    //ReinitCameraModule();
+  }
+
+  int attempts = 0;
+  const int maxAttempts = 5;
+  PhotoExifData.header = NULL;
+  do {
+    /* return invalid frame buffer from the previous attempt to the camera driver. Camera has only one frame buffer */
+    if ((attempts > 0) && (FrameBuffer != NULL)) {
+      ReturnFrameBufferToDriver();
+      FrameBuffer = NULL;
+    }
+
+    log->AddEvent(LogLevel_Info, F("Taking photo..."));
+
+    FrameBuffer = esp_camera_fb_get();
+    FrameBufferHeld = (NULL != FrameBuffer);
+    if (!FrameBuffer) {
+      CameraCaptureFailedCounter++;
+      log->AddEvent(LogLevel_Error, F("Camera capture failed! photo. Attempt: "), String(CameraCaptureFailedCounter));
+      /* without return: below is disabled flash, released semaphore and checked counter for reinit camera module */
+      break;
+    }
+
+    char buf[150] = { '\0' };
+    uint8_t ControlFlag = (uint8_t)FrameBuffer->buf[15];
+    sprintf(buf, "The picture has been saved. Size: %d bytes, Photo resolution: %zu x %zu", FrameBuffer->len, FrameBuffer->width, FrameBuffer->height);
+    log->AddEvent(LogLevel_Info, buf);
+
+    if (ControlFlag != 0x00) {
+      log->AddEvent(LogLevel_Error, "Camera capture failed! flag: " + String(ControlFlag, HEX));
+      FrameBuffer->len = 0;
+
+    } else {
+      log->AddEvent(LogLevel_Info, F("Photo OK! "), String(ControlFlag, HEX));
+      CameraCaptureFailedCounter = 0;
+
+      /* generate exif header */
+      update_exif_from_cfg(imageExifRotation);
+      get_exif_header(FrameBuffer, &PhotoExifData.header, &PhotoExifData.len);
+      PhotoExifData.offset = get_jpeg_data_offset(FrameBuffer);
+      captured = true;
+      
+      if (PhotoExifData.header != NULL) {
+        log->AddEvent(LogLevel_Info, F("Exif header OK! Len: "), String(PhotoExifData.len));
+      } else {
+        log->AddEvent(LogLevel_Error, F("Exif header failed! "), String(PhotoExifData.len));
+      }
+    }
+
+    attempts++;
+    if (attempts >= maxAttempts) {
+      log->AddEvent(LogLevel_Error, F("Failed to capture a valid photo after max attempts"));
+      break;
+    }
+  } while (!(FrameBuffer->len > 100));
+
+  /* Disable flash */
+  if (true == CameraFlashEnable) {
+    SetFlashStatus(false);
+  }
+
+  /* sending and saving uses the copy, the stream can overwrite the frame buffer */
+  if ((true == captured) && (true == KeepPhoto())) {
+    /* random start, so that an open web page also notices the first photo after a restart */
+    PhotoId = (0 == PhotoId) ? (esp_random() >> 8) + 1 : PhotoId + 1;
+    PhotoMillis = millis();
+    CameraCaptureSuccess = true;
+  }
+
+  if (true == streaming) {
+    ReturnFrameBufferToDriver();
+    if (true == SetSensorStreamSize(true)) {
+      StreamSkipFrames = 2;
+    }
+  }
+  xSemaphoreGive(frameBufferSemaphore);
 
   /* Reinit camera module if photo capture failed */
   if (CameraCaptureFailedCounter > CAMERA_MAX_FAIL_CAPTURE) { 
@@ -668,154 +696,82 @@ void Camera::CapturePhoto() {
 }
 
 /**
-   @brief Capture Stream
-   @param camera_fb_t * - pointer to camera_fb_t
+   @brief Capture one frame of the stream and copy it to the buffer of the stream. The frame buffer is returned to the camera driver
+          right away: the stream does not read it during sending, so the camera can be initialized again (new resolution) while the stream runs
+   @param uint8_t ** - buffer of the stream in PSRAM, allocated or enlarged here. The caller releases it with heap_caps_free()
+   @param size_t * - size of the buffer
+   @param size_t * - length of the frame
    @return bool - true = frame captured, false = capture failed
 */
-bool Camera::CaptureStream(camera_fb_t* i_buf) {
-  if (xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY)) {
-    int attempts = 0;
-    const int maxAttempts = 5;
-    do {
-      /* return invalid frame buffer from the previous attempt to the camera driver. Camera has only one frame buffer */
-      if ((attempts > 0) && (FrameBuffer != NULL)) {
-        ReturnFrameBufferToDriver();
-        FrameBuffer = NULL;
-      }
+bool Camera::CaptureStream(uint8_t **io_buf, size_t *io_size, size_t *o_len) {
+  xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY);
+  ReturnFrameBufferToDriver();
 
-      /* capture final photo */
-      FrameBuffer = esp_camera_fb_get();
-      FrameBufferHeld = (NULL != FrameBuffer);
-      if (!FrameBuffer) {
-        log->AddEvent(LogLevel_Error, F("Camera capture failed! stream"));
-        xSemaphoreGive(frameBufferSemaphore);  // Release semaphore before returning
-        return false;
-      }
-
-      attempts++;
-      if ((FrameBuffer->len <= 100) && (attempts >= maxAttempts)) {
-        log->AddEvent(LogLevel_Error, F("Failed to capture a valid stream frame after max attempts"));
-        ReturnFrameBufferToDriver();
-        FrameBuffer = NULL;
-        xSemaphoreGive(frameBufferSemaphore);  // Release semaphore before returning
-        return false;
-      }
-
-      /* check if photo is correctly saved */
-    } while (!(FrameBuffer->len > 100));
-
-    /* check if the photo is rotated */
-    bool ExifStatus = false;
-
-#if (true == CAMERA_EXIF_ROTATION_STREAM)
-    if (1 != imageExifRotation) { /* 1 = image rotation 0 degree */
-      /* generate exif header */
-      update_exif_from_cfg(imageExifRotation);
-      get_exif_header(FrameBuffer, &PhotoExifData.header, &PhotoExifData.len);
-      PhotoExifData.offset = get_jpeg_data_offset(FrameBuffer);
-      if (PhotoExifData.header != NULL) {
-        /* memory allocation release */
-        if (FrameBufferExif != NULL) {
-          if (FrameBufferExif->buf != NULL) {
-            free(FrameBufferExif->buf);
-            FrameBufferExif->buf = NULL; /* Set to NULL after freeing */
-          }
-
-          free(FrameBufferExif);
-          FrameBufferExif = NULL; /* Set to NULL after freeing */
-        }
-
-        /* Allocate memory for the duplicate frame structure */
-        FrameBufferExif = (camera_fb_t*)heap_caps_malloc(sizeof(camera_fb_t), MALLOC_CAP_SPIRAM);
-
-        /* Calculate the total size of the buffer */
-        size_t totalSize = PhotoExifData.len + FrameBuffer->len - PhotoExifData.offset;
-
-        /* Allocate memory for the image data */
-        FrameBufferExif->buf = (uint8_t*)heap_caps_malloc(totalSize, MALLOC_CAP_SPIRAM);
-        if (FrameBufferExif->buf == NULL) {
-          log->AddEvent(LogLevel_Error, F("Failed to allocate memory for EXIF buffer"));
-          xSemaphoreGive(frameBufferSemaphore);  // Release semaphore before returning
-          return false;
-        }
-
-        /* copy the EXIF data to the buffer */
-        memcpy(FrameBufferExif->buf, PhotoExifData.header, PhotoExifData.len);
-
-        /* copy the image data to the buffer */
-        memcpy(FrameBufferExif->buf + PhotoExifData.len, FrameBuffer->buf + PhotoExifData.offset, FrameBuffer->len - PhotoExifData.offset);
-
-        /* Set the length of the buffer */
-        FrameBufferExif->len = totalSize;
-
-        *i_buf = *FrameBufferExif;
-        ExifStatus = true;
-        
-      } else {
-        /* copy the frame buffer to the buffer */
-        *i_buf = *FrameBuffer;
-      }
-
-    } else {
-      /* copy the frame buffer to the buffer */
-      *i_buf = *FrameBuffer;
-    }
-#else
-    *i_buf = *FrameBuffer;
-#endif
-
-    /* copy the frame buffer to the duplicate frame buffer. For sending photo to Prusa Connect */
-    if (false == StreamSendingPhoto) {
-      /* memory allocation release */
-      if (FrameBufferDuplicate != NULL) {
-        if (FrameBufferDuplicate->buf != NULL) {
-          free(FrameBufferDuplicate->buf);
-          FrameBufferDuplicate->buf = NULL; /* Set to NULL after freeing */
-        }
-
-        free(FrameBufferDuplicate);
-        FrameBufferDuplicate = NULL; /* Set to NULL after freeing */
-      }
-      
-      /* Allocate memory for the duplicate frame structure */
-      FrameBufferDuplicate = (camera_fb_t*)heap_caps_malloc(sizeof(camera_fb_t), MALLOC_CAP_SPIRAM);
-
-      /* Copy the metadata */
-      if (true == ExifStatus) {
-        memcpy(FrameBufferDuplicate, FrameBufferExif, sizeof(camera_fb_t));
-      } else {
-        memcpy(FrameBufferDuplicate, FrameBuffer, sizeof(camera_fb_t));
-      }
-
-      /* Allocate memory for the image data */
-      if (true == ExifStatus) {
-        FrameBufferDuplicate->buf = (uint8_t*)heap_caps_malloc(FrameBufferExif->len, MALLOC_CAP_SPIRAM);
-      } else {
-        FrameBufferDuplicate->buf = (uint8_t*)heap_caps_malloc(FrameBuffer->len, MALLOC_CAP_SPIRAM);
-      }
-
-      /* Check if memory allocation was successful */
-      if (!FrameBufferDuplicate->buf) {
-        /* Handle error */
-        free(FrameBufferDuplicate);
-        FrameBufferDuplicate = NULL; /* Set to NULL after freeing */
-        Serial.println("Failed to allocate memory for the duplicate frame buffer");
-      } else {
-        /* Copy the image data */
-        if (true == ExifStatus) {
-          memcpy(FrameBufferDuplicate->buf, FrameBufferExif->buf, FrameBufferExif->len);
-          
-        } else {
-          memcpy(FrameBufferDuplicate->buf, FrameBuffer->buf, FrameBuffer->len);
-        }
-      }
+  const int maxAttempts = 5;
+  for (int attempts = 0; attempts < maxAttempts; ) {
+    FrameBuffer = esp_camera_fb_get();
+    FrameBufferHeld = (NULL != FrameBuffer);
+    if (NULL == FrameBuffer) {
+      log->AddEvent(LogLevel_Error, F("Camera capture failed! stream"));
+      break;
     }
 
-    xSemaphoreGive(frameBufferSemaphore);
-    return true;
+    /* frames captured before the change of the frame size */
+    if (StreamSkipFrames > 0) {
+      StreamSkipFrames--;
+      ReturnFrameBufferToDriver();
+      continue;
+    }
+
+    /* check if photo is correctly saved */
+    if (FrameBuffer->len > 100) {
+      break;
+    }
+    ReturnFrameBufferToDriver();
+    attempts++;
   }
 
-  return false;
+  if (false == FrameBufferHeld) {
+    log->AddEvent(LogLevel_Error, F("Failed to capture a valid stream frame"));
+    xSemaphoreGive(frameBufferSemaphore);
+    return false;
+  }
+
+  /* EXIF header for the rotated image, it replaces the beginning of the JPEG data (up to offset). Not PhotoExifData, it belongs to the photo */
+  PhotoExifData_t exif = { NULL, 0, 0 };
+#if (true == CAMERA_EXIF_ROTATION_STREAM)
+  if (1 != imageExifRotation) { /* 1 = image rotation 0 degree */
+    update_exif_from_cfg(imageExifRotation);
+    get_exif_header(FrameBuffer, &exif.header, &exif.len);
+    exif.offset = get_jpeg_data_offset(FrameBuffer);
+    if ((NULL == exif.header) || (exif.offset > FrameBuffer->len)) {
+      exif = { NULL, 0, 0 };
+    }
+  }
+#endif
+
+  /* copy for the stream. 25 % reserve, the size of the JPEG changes with the scene */
+  const size_t len = exif.len + FrameBuffer->len - exif.offset;
+  if (*io_size < len) {
+    heap_caps_free(*io_buf);
+    *io_size = len + (len / 4);
+    *io_buf = (uint8_t *)heap_caps_malloc(*io_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  }
+  bool ret = (NULL != *io_buf);
+  if (true == ret) {
+    if (NULL != exif.header) {
+      memcpy(*io_buf, exif.header, exif.len);
+    }
+    memcpy(*io_buf + exif.len, FrameBuffer->buf + exif.offset, FrameBuffer->len - exif.offset);
+    *o_len = len;
+  } else {
+    *io_size = 0;
+    log->AddEvent(LogLevel_Error, F("Failed to allocate memory for the stream"));
+  }
+
+  ReturnFrameBufferToDriver();
+  xSemaphoreGive(frameBufferSemaphore);
+  return ret;
 }
 
 /**
@@ -845,16 +801,204 @@ void Camera::ReturnFrameBufferToDriver() {
 }
 
 /**
-   @brief Set Stream Status
-   @param bool - true = on, false = off
+   @brief Start the stream. Not possible when another stream runs, the camera has one frame buffer
+   @param none
+   @return bool - true = stream started
+*/
+bool Camera::StartStream() {
+  xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY);
+  bool ret = (false == StreamOnOff);
+  if (true == ret) {
+    StreamStopRequest = false;
+    StreamOnOff = true;
+    ReturnFrameBufferToDriver();
+    StreamSkipFrames = (true == SetSensorStreamSize(true)) ? 2 : 0;
+  }
+  xSemaphoreGive(frameBufferSemaphore);
+  if (true == ret) {
+    log->AddEvent(LogLevel_Info, F("Camera video stream: on"));
+  }
+  return ret;
+}
+
+/**
+   @brief Stop the stream and request a new photo
+   @param none
    @return none
 */
-void Camera::SetStreamStatus(bool i_status) {
+void Camera::StopStream() {
   xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY);
-  StreamOnOff = i_status;
+  StreamOnOff = false;
   ReturnFrameBufferToDriver();
+  PhotoSettle = SetSensorStreamSize(false);
+  CaptureRequest = true;
   xSemaphoreGive(frameBufferSemaphore);
-  log->AddEvent(LogLevel_Info, F("Camera video stream: "), String(StreamOnOff));
+  log->AddEvent(LogLevel_Info, F("Camera video stream: off"));
+}
+
+/**
+   @brief End the stream on request of the web page. Safari does not close the connection when the page shows another image
+   @param none
+   @return none
+*/
+void Camera::SetStreamStopRequest() {
+  StreamStopRequest = true;
+}
+
+/**
+   @brief Get request for the end of the stream
+   @param none
+   @return bool - true = end the stream
+*/
+bool Camera::GetStreamStopRequest() {
+  return StreamStopRequest;
+}
+
+/**
+   @brief Frame size for the sensor. The frame buffer is allocated for the photo, the stream can use only the same or a smaller size
+   @param none
+   @return framesize_t - frame size
+*/
+framesize_t Camera::GetSensorFrameSize() {
+  if ((true == SensorStreamSize) && (StreamFrameSize <= FRAME_SIZE_VALUE_MAX) && (0 != (GetStreamFrameSizeSupported() & (1 << StreamFrameSize)))) {
+    return TransformFrameSizeDataType(StreamFrameSize);
+  }
+  return TFrameSize;
+}
+
+/**
+   @brief Set the sensor to the frame size of the stream or of the photo. Call with frameBufferSemaphore taken and the frame buffer returned
+   @param bool - true = stream, false = photo
+   @return bool - true = frame size changed, next frames can still have the old size
+*/
+bool Camera::SetSensorStreamSize(bool i_stream) {
+  framesize_t old_size = GetSensorFrameSize();
+  SensorStreamSize = i_stream;
+  framesize_t new_size = GetSensorFrameSize();
+  if ((old_size == new_size) || (NULL == sensor)) {
+    return false;
+  }
+  sensor->set_framesize(sensor, new_size);
+  return true;
+}
+
+/**
+   @brief Frame sizes for the stream: supported by the sensor, and not bigger than the photo
+   @param none
+   @return uint16_t - bit = frame size value from the web
+*/
+uint16_t Camera::GetStreamFrameSizeSupported() {
+  /* MEGA_CCM is set up only during the init */
+  if (true == MegaCcmSensor) {
+    return 0;
+  }
+  uint16_t ret = 0;
+  for (uint8_t i = 0; i <= FRAME_SIZE_VALUE_MAX; i++) {
+    framesize_t size = TransformFrameSizeDataType(i);
+    if ((0 != (FrameSizeSupported & (1 << i))) && (resolution[size].width <= resolution[TFrameSize].width) && (resolution[size].height <= resolution[TFrameSize].height)) {
+      ret |= (1 << i);
+    }
+  }
+  return ret;
+}
+
+/**
+   @brief Set and save the frame size of the stream, also while it runs
+   @param uint8_t - value from the web, STREAM_FRAME_SIZE_PHOTO = same as the photo
+   @return none
+*/
+void Camera::SetStreamFrameSize(uint8_t i_data) {
+  if ((STREAM_FRAME_SIZE_PHOTO != i_data) && ((i_data > FRAME_SIZE_VALUE_MAX) || (0 == (GetStreamFrameSizeSupported() & (1 << i_data))))) {
+    log->AddEvent(LogLevel_Warning, F("Resolution not supported for the stream: "), String(i_data));
+    return;
+  }
+
+  xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY);
+  ReturnFrameBufferToDriver();
+  SetSensorStreamSize(false);
+  StreamFrameSize = i_data;
+  if (true == StreamOnOff) {
+    SetSensorStreamSize(true);
+    StreamSkipFrames = 2;
+  }
+  xSemaphoreGive(frameBufferSemaphore);
+
+  config->SaveStreamFrameSize(i_data);
+}
+
+/**
+   @brief Get the frame size of the stream
+   @param none
+   @return uint8_t - value from the web, STREAM_FRAME_SIZE_PHOTO = same as the photo, also when the saved size is bigger than the photo
+*/
+uint8_t Camera::GetStreamFrameSize() {
+  if ((StreamFrameSize <= FRAME_SIZE_VALUE_MAX) && (0 != (GetStreamFrameSizeSupported() & (1 << StreamFrameSize)))) {
+    return StreamFrameSize;
+  }
+  return STREAM_FRAME_SIZE_PHOTO;
+}
+
+/**
+   @brief Copy the captured photo and its EXIF header to PSRAM (GetPhotoFb(), GetPhotoExifData()). Sending takes several seconds,
+          and the stream uses the only frame buffer of the camera in the meantime. Call with frameBufferSemaphore taken
+   @param none
+   @return bool - true = copy created, false = not enough memory
+*/
+bool Camera::KeepPhoto() {
+  if ((false == FrameBufferHeld) || (0 == FrameBuffer->len)) {
+    return false;
+  }
+
+  /* 25 % reserve, the size of the JPEG changes with the scene */
+  uint8_t *buf = PhotoFb.buf;
+  if (PhotoFbSize < FrameBuffer->len) {
+    heap_caps_free(buf);
+    PhotoFbSize = FrameBuffer->len + (FrameBuffer->len / 4);
+    buf = (uint8_t *)heap_caps_malloc(PhotoFbSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  }
+  PhotoFb = *FrameBuffer;
+  PhotoFb.buf = buf;
+  if (NULL == buf) {
+    PhotoFbSize = 0;
+    PhotoFb.len = 0;
+    log->AddEvent(LogLevel_Error, F("Failed to allocate memory for the photo"));
+    return false;
+  }
+  memcpy(buf, FrameBuffer->buf, FrameBuffer->len);
+
+  /* the header from get_exif_header() is static, the stream changes it. Without the copy the photo is sent without EXIF */
+  if (NULL != PhotoExifData.header) {
+    if (PhotoExifBufSize < PhotoExifData.len) {
+      heap_caps_free(PhotoExifBuf);
+      PhotoExifBufSize = PhotoExifData.len;
+      PhotoExifBuf = (uint8_t *)heap_caps_malloc(PhotoExifBufSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
+    if (NULL != PhotoExifBuf) {
+      memcpy(PhotoExifBuf, PhotoExifData.header, PhotoExifData.len);
+    } else {
+      PhotoExifBufSize = 0;
+    }
+    PhotoExifData.header = PhotoExifBuf;
+  }
+  return true;
+}
+
+/**
+   @brief Get ID of the last photo, changes with every captured photo
+   @param none
+   @return uint32_t - ID, 0 = no photo
+*/
+uint32_t Camera::GetPhotoId() {
+  return PhotoId;
+}
+
+/**
+   @brief Get age of the last photo. Does not need the NTP time
+   @param none
+   @return uint32_t - age [ms]
+*/
+uint32_t Camera::GetPhotoAge() {
+  return millis() - PhotoMillis;
 }
 
 /**
@@ -885,7 +1029,7 @@ void Camera::StreamSetFrameSize(uint16_t i_data) {
    @return none
 */
 void Camera::StreamSetFrameFps(float i_data) {
-  StreamAverageFps = (StreamAverageFps + i_data) / 2.0;
+  StreamAverageFps = (StreamAverageFps > 0.0) ? ((StreamAverageFps + i_data) / 2.0) : i_data;
 }
 
 /**
@@ -917,15 +1061,6 @@ void Camera::StreamClearFrameData() {
 }
 
 /**
-   @brief Set Sending Photo for Stream
-   @param bool - sending photo
-   @return none
-*/
-void Camera::StreamSetSendingPhoto(bool i_data) {
-  StreamSendingPhoto = i_data;
-}
-
-/**
    @brief Get Photo
    @param none
    @return String - photo
@@ -939,21 +1074,12 @@ String Camera::GetPhoto() {
 }
 
 /**
-   @brief Get Photo Frame Buffer
+   @brief Get the copy of the photo created by KeepPhoto()
    @param none
    @return camera_fb_t* - photo frame buffer
 */
 camera_fb_t* Camera::GetPhotoFb() {
-  return FrameBuffer;
-}
-
-/**
-   @brief Get Photo Frame Buffer Duplicate
-   @param none
-   @return camera_fb_t* - photo frame buffer duplicate
-*/
-camera_fb_t* Camera::GetPhotoFbDuplicate() {
-  return FrameBufferDuplicate;
+  return &PhotoFb;
 }
 
 /**
@@ -990,20 +1116,19 @@ bool Camera::CopyPhoto(uint8_t **o_buf, size_t *o_len, uint32_t i_timeout) {
     return false;
   }
 
-  /* only a held frame buffer, a returned one is overwritten by the camera driver */
-  if ((true == CameraCaptureSuccess) && (true == FrameBufferHeld) && (NULL != FrameBuffer) && (NULL != FrameBuffer->buf) && (FrameBuffer->len > 0)) {
+  if ((true == CameraCaptureSuccess) && (NULL != PhotoFb.buf) && (PhotoFb.len > 0)) {
     /* EXIF header replaces the beginning of the JPEG data (up to offset) */
-    bool exif = ((NULL != PhotoExifData.header) && (PhotoExifData.offset <= FrameBuffer->len));
+    bool exif = ((NULL != PhotoExifData.header) && (PhotoExifData.offset <= PhotoFb.len));
     size_t exif_len = (true == exif) ? PhotoExifData.len : 0;
     size_t jpeg_offset = (true == exif) ? PhotoExifData.offset : 0;
-    size_t len = exif_len + FrameBuffer->len - jpeg_offset;
+    size_t len = exif_len + PhotoFb.len - jpeg_offset;
 
     uint8_t *buf = (uint8_t *)heap_caps_malloc(len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (NULL != buf) {
       if (true == exif) {
         memcpy(buf, PhotoExifData.header, exif_len);
       }
-      memcpy(buf + exif_len, FrameBuffer->buf + jpeg_offset, FrameBuffer->len - jpeg_offset);
+      memcpy(buf + exif_len, PhotoFb.buf + jpeg_offset, PhotoFb.len - jpeg_offset);
       *o_buf = buf;
       *o_len = len;
     }

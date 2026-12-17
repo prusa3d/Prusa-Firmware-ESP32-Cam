@@ -149,18 +149,12 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         bool SendWithExif = false;
         uint8_t *fbBuf = NULL;
         size_t fbLen = 0;
-        if (camera->GetStreamStatus() == true) {
-          /* get duplicate photo buffer from camera */
-          fbBuf = camera->GetPhotoFbDuplicate()->buf;
-          fbLen = camera->GetPhotoFbDuplicate()->len;
-        } else {
-          /* get original photo buffer from camera */
-          fbBuf = camera->GetPhotoFb()->buf;
-          fbLen = camera->GetPhotoFb()->len;
-        }
+        /* copy of the photo, the stream can run in the meantime */
+        fbBuf = camera->GetPhotoFb()->buf;
+        fbLen = camera->GetPhotoFb()->len;
 
         /* sending exif data */
-        if ((camera->GetPhotoExifData()->header != NULL) && (camera->GetStreamStatus() == false)) {
+        if (camera->GetPhotoExifData()->header != NULL) {
           SendWithExif = true;
           sendet_data += client.write(camera->GetPhotoExifData()->header, camera->GetPhotoExifData()->len);
           fbBuf += camera->GetPhotoExifData()->offset;
@@ -285,18 +279,10 @@ void PrusaConnect::SendPhotoToBackend() {
   String Photo = "";
   size_t total_len = 0;
 
-  if ((camera->GetPhotoExifData()->header != NULL) && (camera->GetStreamStatus() == false)) {
+  if (camera->GetPhotoExifData()->header != NULL) {
     total_len = camera->GetPhotoExifData()->len + camera->GetPhotoFb()->len - camera->GetPhotoExifData()->offset;
-  } else if (camera->GetStreamStatus() == false) {
-    total_len = camera->GetPhotoFb()->len;
   } else {
-    /* check duplicate photo buffer from stream */
-    if ((camera->GetPhotoFbDuplicate() == NULL) || (camera->GetPhotoFbDuplicate()->buf == NULL)) {
-      log->AddEvent(LogLevel_Error, F("Photo from stream is not available. Stop sending to backend!"));
-      camera->SetPhotoSending(false);
-      return;
-    }
-    total_len = camera->GetPhotoFbDuplicate()->len;
+    total_len = camera->GetPhotoFb()->len;
   }
   SendDataToBackend(&Photo, total_len, F("image/jpg"), F("Photo"), HOST_URL_CAM_PATH, SendPhoto);
   camera->SetPhotoSending(false);
@@ -370,18 +356,10 @@ void PrusaConnect::TakePictureAndSendToBackend() {
     }
 
     /* save photo to SD card */
-    if (false == camera->GetStreamStatus()) {
-      SavePhotoToSdCard();
-    }
+    SavePhotoToSdCard();
 
   } else {
     log->AddEvent(LogLevel_Error, F("Error capturing photo. Stop sending to backend!"));
-  }
-  
-  /* return frame buffer */
-  if (camera->GetStreamStatus() == true) {
-    /* set stream flag for sending photo to false */
-    camera->StreamSetSendingPhoto(false);
   }
 }
 

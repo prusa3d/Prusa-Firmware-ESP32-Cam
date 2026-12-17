@@ -177,6 +177,7 @@ void Configuration::DefaultCfg() {
   SaveNetworkGateway(FACTORY_CFG_NETWORK_STATIC_GATEWAY);
   SaveNetworkDns(FACTORY_CFG_NETWORK_STATIC_DNS);
   SaveCameraImageExifRotation(FACTORY_CFG_IMAGE_EXIF_ROTATION);
+  SaveStreamFrameSize(STREAM_FRAME_SIZE_PHOTO);
   SaveTimeLapseFunctionStatus(FACTORY_CFG_TIMELAPS_ENABLE);
   SaveExternalTemperatureSensorEnable(FACTORY_CFG_ENABLE_EXT_SENSOR);
   SaveExternalTemperatureSensorUnit(FACTORY_CFG_EXT_SENSOR_UNIT);
@@ -873,6 +874,16 @@ void Configuration::SaveCameraImageExifRotation(uint8_t i_data) {
 }
 
 /**
+   @info Save frame size of the stream
+   @param uint8_t - value from the web, STREAM_FRAME_SIZE_PHOTO = same as the photo
+   @return none
+*/
+void Configuration::SaveStreamFrameSize(uint8_t i_data) {
+  Log->AddEvent(LogLevel_Verbose, F("Save stream frame size: "), String(i_data));
+  SaveUint8(EEPROM_ADDR_STREAM_FRAMESIZE_START, i_data);
+}
+
+/**
    @info Save time lapse function status
    @param bool - value
    @return none
@@ -1441,6 +1452,18 @@ uint8_t Configuration::LoadCameraImageExifRotation() {
   }
 
   Log->AddEvent(LogLevel_Info, F("Camera image rotation: "), String(ret));
+
+  return ret;
+}
+
+/**
+ * @brief Load frame size of the stream
+ * 
+ * @return uint8_t - value from the web, STREAM_FRAME_SIZE_PHOTO = same as the photo
+ */
+uint8_t Configuration::LoadStreamFrameSize() {
+  uint8_t ret = EEPROM.read(EEPROM_ADDR_STREAM_FRAMESIZE_START);
+  Log->AddEvent(LogLevel_Info, F("Stream frame size: "), String(ret));
 
   return ret;
 }

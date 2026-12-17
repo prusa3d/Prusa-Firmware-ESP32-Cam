@@ -74,6 +74,7 @@ public:
   void SaveNetworkGateway(String);
   void SaveNetworkDns(String);
   void SaveCameraImageExifRotation(uint8_t);
+  void SaveStreamFrameSize(uint8_t);
   void SaveTimeLapseFunctionStatus(bool);
   void SaveExternalTemperatureSensorEnable(bool);
   void SaveExternalTemperatureSensorUnit(uint8_t);
@@ -122,6 +123,7 @@ public:
   String LoadNetworkGateway();
   String LoadNetworkDns();
   uint8_t LoadCameraImageExifRotation();
+  uint8_t LoadStreamFrameSize();
   bool LoadTimeLapseFunctionStatus();
   bool LoadExternalTemperatureSensorEnable();
   uint8_t LoadExternalTemperatureSensorUnit();

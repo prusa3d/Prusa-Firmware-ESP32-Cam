@@ -88,6 +88,18 @@ void Server_InitWebServer() {
    @return none
 */
 void Server_InitWebServer_JsonData() {
+  /* route for the state of the photo and the stream. The web page reads it every 2 s, therefore small and without the log */
+  server.on("/status", HTTP_GET, [](AsyncWebServerRequest* request) {
+    if (Server_CheckBasicAuth(request) == false)
+      return;
+
+    String json = "{\"photo_id\":" + String(SystemCamera.GetPhotoId()) + ",\"photo_age\":" + String(SystemCamera.GetPhotoAge())
+                  + ",\"stream\":" + String((true == SystemCamera.GetStreamStatus()) ? "true" : "false") + ",\"fps\":" + String(SystemCamera.StreamGetFrameAverageFps(), 1) + "}";
+    AsyncWebServerResponse* response = request->beginResponse(200, F("application/json"), json);
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
   /* route for json with cfg parameters */
   server.on("/json_input", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: get json_input"));
@@ -394,6 +406,15 @@ void Server_InitWebServer_Actions() {
     request->send(200, "text/plain", "Take Photo");
   });
 
+  /* route for the end of the stream */
+  server.on("/stream_stop", HTTP_GET, [](AsyncWebServerRequest* request) {
+    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /stream_stop"));
+    if (Server_CheckBasicAuth(request) == false)
+      return;
+    SystemCamera.SetStreamStopRequest();
+    request->send(200, "text/plain", "Stream stopped");
+  });
+
   /* route for send photo to prusa backend */
   server.on("/action_send", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /action_send send photo to cloud"));
@@ -539,6 +560,14 @@ void Server_InitWebServer_Sets() {
     if (request->hasParam("framesize")) {
       SystemLog.AddEvent(LogLevel_Verbose, F("Set framesize"));
       SystemCamera.SetFrameSize(request->getParam("framesize")->value().toInt());
+      response_msg = MSG_SAVE_OK;
+      response = true;
+    }
+
+    /* set frame size of the stream */
+    if (request->hasParam("stream_framesize")) {
+      SystemLog.AddEvent(LogLevel_Verbose, F("Set stream_framesize"));
+      SystemCamera.SetStreamFrameSize(request->getParam("stream_framesize")->value().toInt());
       response_msg = MSG_SAVE_OK;
       response = true;
     }
@@ -1223,6 +1252,8 @@ char *Server_GetJsonData() {
   doc_json["photoquality"] = String(73 - SystemCamera.GetPhotoQuality());
   doc_json["framesize"] = String(SystemCamera.GetFrameSize());
   doc_json["framesizes"] = SystemCamera.GetFrameSizeSupported();
+  doc_json["stream_framesize"] = SystemCamera.GetStreamFrameSize();
+  doc_json["stream_framesizes"] = SystemCamera.GetStreamFrameSizeSupported();
   doc_json["cam_full_cfg"] = Server_TranslateBoolToString(SystemCamera.GetFullCfgSupported());
   doc_json["brightness"] = String(SystemCamera.GetBrightness());
   doc_json["contrast"] = String(SystemCamera.GetContrast());
@@ -1364,12 +1395,19 @@ void Server_RestartTimerCallback(void *i_arg) {
    @return void
 */
 void Server_streamJpg(AsyncWebServerRequest* request) {
+  /* the camera has one frame buffer, two streams would block each other */
+  if (true == SystemCamera.GetStreamStatus()) {
+    request->send(503, F("text/plain"), F("The stream is already open in another window"));
+    return;
+  }
+
   AsyncJpegStreamResponse* response = new AsyncJpegStreamResponse(&SystemCamera, &SystemLog);
   if (!response) {
     request->send(501);
     return;
   }
   response->addHeader("Access-Control-Allow-Origin", "*");
+  response->addHeader("Cache-Control", "no-store");
   request->send(response);
 }
 
